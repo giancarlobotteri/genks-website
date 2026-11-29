@@ -68,7 +68,9 @@ export function pickFilm(opts: { motion?: boolean } = {}): string | null {
  */
 export const STOP_T = [0.6, 5.8, 7.6, 11.17, 11.85, 12.4, 3.4, 3.4];
 /** stops reached by a cut (a quick dip through the dark) rather than by moving through the footage */
-const CUT_TO = new Set([1, 6, 7]);
+// (3, the console: between the DAW and the console the take whips around the desk, out of focus;
+// scrubbing through it at scroll speed looked broken, so the console is reached by a cut)
+const CUT_TO = new Set([1, 3, 6, 7]);
 /** the stop of the Beat Store: the photographic record vault */
 export const STORE_STOP_INDEX = 7;
 /** the record of the Beat Store on its plinth, in the frame of the four services */

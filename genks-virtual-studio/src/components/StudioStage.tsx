@@ -309,7 +309,8 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       const at = hit ?? auto;
       if (at) hoverAt = [at.x, at.y];
       hoverAmt += ((at ? 1 : 0) - hoverAmt) * (1 - Math.exp(-dt * 8));
-      leanAmt += ((hit ? 1 : 0) - leanAmt) * (1 - Math.exp(-dt * 6));
+      // the console fills most of the frame: leaning in on it made the picture pump under the mouse
+      leanAmt += ((hit && hid !== "mixer" ? 1 : 0) - leanAmt) * (1 - Math.exp(-dt * 6));
       // a gentle camera move: enough to feel the depth, never enough to tear the edges
       const par: [number, number] = reduced ? [0, 0] : [-sp.x * 0.045, -sp.y * 0.028];
       // focus: a known object (hotspot / service) when hovered, otherwise whatever the mouse is on
