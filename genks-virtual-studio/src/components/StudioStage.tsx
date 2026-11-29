@@ -9,7 +9,7 @@ import { FILM, SHOT_T, SPOTS, STOP_T, STORE_STOP_INDEX, STORE_T, VINYL, filmTime
 import { createLivingPlate } from "../scene/living-plate.ts";
 import { FilmSeq } from "../lib/film-seq.ts";
 import { getDive, getSubShot, setSubShot } from "../lib/shots.ts";
-import { goToStop, installStepper, isMoving, overshoot, stopPos, tickStepper } from "../lib/stepper.ts";
+import { goToStop, installStepper, isMoving, overshoot, stopPos, stopTarget, tickStepper } from "../lib/stepper.ts";
 import { arcFor, drift, durFor, orbitPose, SHOTS } from "../scene/shot-table.ts";
 import { buildStudio, type ConsoleMode, type HitId, type Quality } from "../scene/build-studio.ts";
 import { createCinemaFx, type CinemaFx } from "../scene/cinema-fx.ts";
@@ -47,6 +47,8 @@ const HOTSPOTS = [
 ] as const;
 
 const SERVICE_STOPS: Record<string, number> = { mix: 3, master: 4, mixmaster: 5 };
+/** the shots that play at their stop */
+const SCENES = [{ src: FILM.sceneMix, stop: 3 }, { src: FILM.sceneMaster, stop: 4 }];
 /** the four services together (at the end of the tour) */
 const LINEUP_STOP = 6;
 /** Reveal of the studio lights for each shot of the preview (0 = the microphone alone in the dark). */
@@ -69,6 +71,9 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
   const vaultRef = useRef<HTMLDivElement>(null);
   const cutRef = useRef<HTMLDivElement>(null);
   const arriveRef = useRef<HTMLVideoElement>(null);
+  // the scenes of the Mix and Master stops, and the way from the four services into the record vault
+  const sceneRefs = useRef<(HTMLVideoElement | null)[]>([]);
+  const toStoreRef = useRef<HTMLVideoElement>(null);
   // the pointer on a hotspot or a service caption also puts that object in the spotlight
   const domHover = useRef<string | null>(null);
   const [plateSrc] = useState(() => pickFilm({ motion: false }));
@@ -457,6 +462,49 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       if (arriveState === "play" && (screenNow !== "studio" || stopPos() > 0.02 || live.current.base)) endArrive();
     };
 
+    // ---- the scenes: at the Mix and Master stops a real shot plays over the photograph (it starts on
+    // the very frame of the stop, so it cross-fades in without a jump); between them, the photograph again
+    const sceneEls = SCENES.map((_, i) => sceneRefs.current[i]);
+    const sceneOn = SCENES.map(() => false);
+    const toStoreEl = toStoreRef.current;
+    let toStoreOn = false, lastPos = 0;
+    const tickScenes = (pos: number, touring: boolean, dv: number) => {
+      const can = photo && touring && !reduced && dv === 0 && !stageEl.dataset.arriving;
+      SCENES.forEach((sc, i) => {
+        const el = sceneEls[i];
+        if (!el) return;
+        const near = can && Math.abs(pos - sc.stop) < 0.32;
+        if (near && !sceneOn[i] && el.readyState >= 2) {
+          sceneOn[i] = true;
+          try { el.currentTime = 0; } catch { /* not seekable yet */ }
+          el.play().catch(() => { sceneOn[i] = false; delete el.dataset.on; });
+          el.dataset.on = "1";
+        } else if (!near && sceneOn[i]) {
+          sceneOn[i] = false;
+          delete el.dataset.on;
+          window.setTimeout(() => { if (!sceneOn[i]) el.pause(); }, 400);
+        }
+      });
+      // the four services → Beat Store: the camera flies over the record into the vault
+      if (toStoreEl) {
+        const going = can && stopTarget() === STORE_STOP_INDEX && pos > LINEUP_STOP + 0.02 && pos >= lastPos;
+        if (going && !toStoreOn && toStoreEl.readyState >= 2 && pos < LINEUP_STOP + 0.5) {
+          toStoreOn = true;
+          try { toStoreEl.currentTime = 0; } catch { /* not seekable yet */ }
+          toStoreEl.playbackRate = 1.5;
+          toStoreEl.play().catch(() => { toStoreOn = false; delete toStoreEl.dataset.on; });
+          toStoreEl.dataset.on = "1";
+        }
+        // back towards the services, off the tour, or the shot is over (it ends on the vault itself)
+        if (toStoreOn && (toStoreEl.ended || pos < LINEUP_STOP + 0.02 || !touring || stopTarget() !== STORE_STOP_INDEX)) {
+          toStoreOn = false;
+          delete toStoreEl.dataset.on;
+          window.setTimeout(() => { if (!toStoreOn) toStoreEl.pause(); }, 600);
+        }
+      }
+      lastPos = pos;
+    };
+
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
       plate?.tick(now);
@@ -627,6 +675,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
         el.style.visibility = v < 0.15 ? "hidden" : "visible";
       });
       paintServices(pos, touring);
+      tickScenes(pos, touring, dv);
       // the establishing shot has its own title, like the opening of a film
       const tv = touring && dv === 0 ? band(pos, 1, 1, 0.45) : 0;
       // captions of the services: one under each capsule (they are also the keyboard-accessible buttons)
@@ -744,6 +793,10 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       {!noGl && <div ref={cutRef} className={s.stageCut} aria-hidden="true" />}
       {!noGl && plateSrc && <video ref={arriveRef} className={s.stageArrive} src={FILM.arrive} muted playsInline preload="auto" aria-hidden="true" tabIndex={-1} />}
       {!noGl && plateSrc && <div className={s.stageArriveFlash} aria-hidden="true" />}
+      {!noGl && plateSrc && SCENES.map((sc, i) => (
+        <video key={sc.src} ref={el => { sceneRefs.current[i] = el; }} className={s.stageScene} src={sc.src} muted playsInline preload="auto" aria-hidden="true" tabIndex={-1} />
+      ))}
+      {!noGl && plateSrc && <video ref={toStoreRef} className={s.stageScene} src={FILM.toStore} muted playsInline preload="auto" aria-hidden="true" tabIndex={-1} />}
       {!noGl && (
         <div ref={vaultRef} className={s.stageVault} aria-hidden="true">
           <span className={s.vaultBeam} /><span className={s.vaultBeam} />
