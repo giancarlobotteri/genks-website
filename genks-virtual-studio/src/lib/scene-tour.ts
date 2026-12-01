@@ -5,14 +5,23 @@
  * next (played backwards when the visitor scrolls back). Every cut is therefore invisible: a move hands
  * over to the loop of its stop on the very same frame.
  *
+ * Where the generated footage loses detail at rest (the faders under the hands, the meters, the whole
+ * console), the stop is a sharp still at full resolution instead, with a slow camera drift (CSS): the
+ * picture never stops moving and stays crisp; the moves between stops stay real footage.
+ *
  * Stops without their own shots (the DAW, the Beat Store vault) are the living photograph underneath:
  * the moves into them end on that photograph, and the shots fade away.
  */
 const BASE = `${import.meta.env.BASE_URL}film/scenes/`;
 const url = (n: string) => `${BASE}${n}.mp4`;
+const still = (n: string) => `${BASE}${n}.webp`;
 
-/** the shot that plays while resting on a stop */
-export const LOOPS: Record<number, string> = { 3: url("loop-mix"), 4: url("loop-master"), 5: url("loop-mixmaster"), 6: url("loop-services") };
+/** what shows while resting on a stop: a seamless loop (.mp4) or a sharp still with a camera drift (.webp) */
+export const LOOPS: Record<number, string> = { 3: still("still-mix"), 4: still("still-master"), 5: still("still-mixmaster"), 6: url("loop-services") };
+
+type Media = HTMLVideoElement | HTMLImageElement;
+const isVideo = (el: Media): el is HTMLVideoElement => el instanceof HTMLVideoElement;
+const ready = (el: Media, n = 2) => (isVideo(el) ? el.readyState >= n : el.complete && el.naturalWidth > 0);
 /** the move from stop k to k+1 (and the same move backwards) */
 export const MOVES: Record<number, { fwd: string; rev: string }> = {
   2: { fwd: url("daw-mix"), rev: url("daw-mix-rev") },
@@ -29,8 +38,8 @@ const MOVE_RATE = 2.2;
 type Inputs = { pos: number; target: number; active: boolean; portrait: boolean; px: number; py: number; dt: number; shift?: number };
 
 export class SceneTour {
-  private vids = new Map<string, HTMLVideoElement>();
-  private shown: HTMLVideoElement | null = null;
+  private vids = new Map<string, Media>();
+  private shown: Media | null = null;
   /** the stop whose picture is on screen (fractional stops are never shown) */
   private at = -1;
   private moving: { el: HTMLVideoElement; to: number } | null = null;
@@ -40,8 +49,22 @@ export class SceneTour {
 
   constructor(private root: HTMLElement) {}
 
-  private vid(src: string, loop = false) {
-    let v = this.vids.get(src);
+  /** a still for the stops that rest on one */
+  private media(src: string): Media {
+    if (!src.endsWith(".webp")) return this.vid(src, true);
+    let m = this.vids.get(src);
+    if (!m) {
+      const img = document.createElement("img");
+      img.decoding = "async"; img.alt = ""; img.src = src; img.dataset.still = "1";
+      this.root.appendChild(img);
+      this.vids.set(src, img);
+      m = img;
+    }
+    return m;
+  }
+
+  private vid(src: string, loop = false): HTMLVideoElement {
+    let v = this.vids.get(src) as HTMLVideoElement | undefined;
     if (!v) {
       v = document.createElement("video");
       v.muted = true; v.playsInline = true; v.preload = "auto"; v.loop = loop;
@@ -56,25 +79,25 @@ export class SceneTour {
   /** download only what the next move needs: the loop here, the moves to both neighbours, their loops */
   private preload(stop: number) {
     const loop = this.loopOf(stop);
-    if (loop) this.vid(loop, true);
+    if (loop) this.media(loop);
     if (MOVES[stop]) this.vid(MOVES[stop].fwd);
     if (MOVES[stop - 1]) this.vid(MOVES[stop - 1].rev);
-    for (const k of [stop + 1, stop - 1]) { const l = this.loopOf(k); if (l && k >= FIRST && k <= LAST) this.vid(l, true); }
+    for (const k of [stop + 1, stop - 1]) { const l = this.loopOf(k); if (l && k >= FIRST && k <= LAST) this.media(l); }
   }
 
-  private show(el: HTMLVideoElement | null, from = 0) {
+  private show(el: Media | null, from = 0) {
     if (el === this.shown) return;
     const old = this.shown;
     this.shown = el;
     if (el) {
-      try { el.currentTime = from; } catch { /* not seekable yet */ }
+      if (isVideo(el)) { try { el.currentTime = from; } catch { /* not seekable yet */ } }
       el.style.zIndex = String(++this.z);
       el.dataset.on = "1";
-      el.play().catch(() => {});
+      if (isVideo(el)) el.play().catch(() => {});
     }
     if (old) {
       // the new shot starts on the old one's frame: let it cover, then let go of the old one
-      window.setTimeout(() => { if (old !== this.shown) { delete old.dataset.on; old.pause(); } }, el ? 260 : 0);
+      window.setTimeout(() => { if (old !== this.shown) { delete old.dataset.on; if (isVideo(old)) old.pause(); } }, el ? 260 : 0);
       if (!el) delete old.dataset.on;
     }
     this.root.toggleAttribute("data-on", Boolean(el));
@@ -85,8 +108,8 @@ export class SceneTour {
     this.at = stop;
     this.moving = null;
     const src = this.loopOf(stop);
-    const el = src ? this.vid(src, true) : null;
-    this.show(el && el.readyState >= 2 ? el : null);
+    const el = src ? this.media(src) : null;
+    this.show(el && ready(el) ? el : null);
   }
 
   /** phones in portrait keep the photograph at the four services: it is framed to show all four */
@@ -138,7 +161,7 @@ export class SceneTour {
     if (goal === this.at) {
       // resting: make sure the loop is up once it has loaded
       const src = this.loopOf(this.at);
-      if (src && !this.shown) { const el = this.vid(src, true); if (el.readyState >= 2) this.show(el); }
+      if (src && !this.shown) { const el = this.media(src); if (ready(el)) this.show(el); }
       return;
     }
     // one step towards the goal (several steps are chained, one move after the other)
@@ -152,7 +175,7 @@ export class SceneTour {
   }
 
   dispose() {
-    this.vids.forEach(v => { v.pause(); v.removeAttribute("src"); v.load(); v.remove(); });
+    this.vids.forEach(v => { if (isVideo(v)) { v.pause(); v.removeAttribute("src"); v.load(); } v.remove(); });
     this.vids.clear();
   }
 }
