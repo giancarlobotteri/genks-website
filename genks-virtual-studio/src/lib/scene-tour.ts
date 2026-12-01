@@ -1,16 +1,11 @@
 /**
- * The tour from the DAW to the Beat Store is made of real shots (Seedance, public/film/scenes):
- * at every stop a shot that never stops moving (a seamless loop: it ends on the frame it starts on),
- * and between two stops a camera move that starts on the frame of one and ends on the frame of the
- * next (played backwards when the visitor scrolls back). Every cut is therefore invisible: a move hands
- * over to the loop of its stop on the very same frame.
- *
- * Where the generated footage loses detail at rest (the faders under the hands, the meters, the whole
- * console), the stop is a sharp still at full resolution instead, with a slow camera drift (CSS): the
- * picture never stops moving and stays crisp; the moves between stops stay real footage.
- *
- * Stops without their own shots (the DAW, the Beat Store vault) are the living photograph underneath:
- * the moves into them end on that photograph, and the shots fade away.
+ * From the DAW to the turntable the picture is made of shots cut from the film's own take (one console from
+ * start to end, the -14 LUFS meter in its screen): at every stop the exact frame of the take, between two
+ * stops the take itself played as a video (backwards when the visitor scrolls back). A move starts on the
+ * frame of its stop and ends on the frame of the next: every handover is the same picture.
+ * The shots are framed exactly like the photograph underneath (same scale, offset and crop), so the
+ * dissolve between the two never shows.
+ * The last stop is the turntable beside the console; a click on it plays the record lifting off into the vault.
  */
 const BASE = `${import.meta.env.BASE_URL}film/scenes/`;
 const url = (n: string) => `${BASE}${n}.mp4`;
@@ -19,25 +14,31 @@ const url = (n: string) => `${BASE}${n}.mp4`;
 // the DAW rests on the very frame of the film it shows (and the move to the console starts on it): from
 // there to the Beat Store the picture is always one of these shots, never the photograph scrubbing underneath
 const still = (n: string) => `${BASE}${n}.webp`;
-// the console stops are the film itself (one console from start to end); the last stop is the turntable beside it
-export const LOOPS: Record<number, string> = { 6: still("still-turntable") };
+/** what shows while resting on a stop */
+export const LOOPS: Record<number, string> = { 2: still("still-daw"), 3: still("still-mix"), 4: still("still-master"), 5: still("still-mixmaster"), 6: still("still-turntable") };
 
 type Media = HTMLVideoElement | HTMLImageElement;
 const isVideo = (el: Media): el is HTMLVideoElement => el instanceof HTMLVideoElement;
 const ready = (el: Media, n = 2) => (isVideo(el) ? el.readyState >= n : el.complete && el.naturalWidth > 0);
 /** the move from stop k to k+1 (and the same move backwards) */
-// no camera moves between stops any more: the console is the film's own take, the turntable is reached by a dissolve
-export const MOVES: Record<number, { fwd: string; rev: string }> = {};
+/** the move from stop k to k+1 (and the same move backwards) */
+export const MOVES: Record<number, { fwd: string; rev: string }> = {
+  2: { fwd: url("daw-mix"), rev: url("daw-mix-rev") },
+  3: { fwd: url("mix-master"), rev: url("mix-master-rev") },
+  4: { fwd: url("master-mixmaster"), rev: url("master-mixmaster-rev") },
+  5: { fwd: url("mixmaster-turntable"), rev: url("mixmaster-turntable-rev") },
+};
 /** clicking the turntable: the record lifts off, faces the camera, the zoom through its label opens the vault */
 const ENTER = url("to-store");
-const FIRST = 6, LAST = 6;
+const FIRST = 2, LAST = 6;
 /** the moves play a little faster than the shot was filmed, slow enough to be seen as one camera move */
 const MOVE_RATE = 1.4;
 /** a move that has not downloaded after this long is skipped (the picture cuts to the next stop) */
 const WAIT_MAX = 6;
 
 /** shift: how far the picture should slide sideways (px), away from a card covering part of the screen */
-type Inputs = { pos: number; target: number; active: boolean; portrait: boolean; px: number; py: number; dt: number; shift?: number };
+/** frame: how the photograph underneath is laid out (scale, offset in px, horizontal crop 0..1): the shots follow it */
+type Inputs = { pos: number; target: number; active: boolean; dt: number; frame: { k: number; tx: number; ty: number; ox: number } };
 
 export class SceneTour {
   private vids = new Map<string, Media>();
@@ -49,7 +50,7 @@ export class SceneTour {
   private pending: { to: number; t: number } | null = null;
   private urls: string[] = [];
   private z = 1;
-  private cam = { x: 0, y: 0 };
+  private op = "";
 
   // the still of the last stop is decoded in advance: it dissolves in, never pops
   constructor(private root: HTMLElement) { window.setTimeout(() => Object.values(LOOPS).forEach(l => this.media(l)), 1500); }
@@ -63,16 +64,21 @@ export class SceneTour {
     if (this.entering) return;
     const el = this.vid(ENTER);
     this.entering = true;
-    let waited = 0;
-    const go = () => {
-      if (el.readyState < 3 && waited < 4000) { waited += 100; window.setTimeout(go, 100); return; }
-      if (el.readyState < 2) { this.entering = false; done(); return; }
+    let finished = false;
+    const finish = () => { if (finished) return; finished = true; done(); window.setTimeout(() => { this.entering = false; }, 1200); };
+    const start = () => {
       el.playbackRate = 1.15;
       this.show(el, 0);
-      const end = () => { el.removeEventListener("ended", end); done(); window.setTimeout(() => { this.entering = false; }, 1200); };
-      el.addEventListener("ended", end);
+      el.addEventListener("ended", finish, { once: true });
+      // a stalled video never keeps the visitor out of the store
+      window.setTimeout(finish, 9000);
     };
-    go();
+    if (el.readyState >= 3) { start(); return; }
+    // not ready yet: start it now and show it as soon as it really plays
+    el.currentTime = 0;
+    el.addEventListener("playing", () => { if (!finished && el !== this.shown) start(); }, { once: true });
+    el.play().catch(() => finish());
+    window.setTimeout(() => { if (el !== this.shown) finish(); }, 5000);
   }
 
   /** a still for the stops that rest on one */
@@ -100,6 +106,8 @@ export class SceneTour {
       if (loop) el.src = src;
       else fetch(src).then(r => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then(b => {
         const u = URL.createObjectURL(b); this.urls.push(u); el.src = u; el.load();
+        // some phones (Safari) decode nothing until a video has played: a muted instant of play warms it up
+        el.play().then(() => { if (el !== this.shown) { el.pause(); el.currentTime = 0; } }).catch(() => {});
       }).catch(() => { el.src = src; });
       this.root.appendChild(v);
       this.vids.set(src, v);
@@ -146,14 +154,10 @@ export class SceneTour {
 
   private loopOf(stop: number) { return LOOPS[stop]; }
 
-  tick({ pos, target, active, px, py, dt, shift = 0 }: Inputs) {
-    // the camera moves with the pointer too, slowly, like a hand-held camera
-    const k = 1 - Math.exp(-dt * 1.4);
-    this.cam.x += (px - this.cam.x) * k; this.cam.y += (py - this.cam.y) * k;
-    // sliding the picture needs a margin: it grows just enough to never show an edge
-    const w = this.root.clientWidth || 1, sc = 1.06 + (2 * Math.abs(shift)) / w;
-    this.root.style.transform = `translate3d(${(shift - this.cam.x * 18).toFixed(2)}px, ${(-this.cam.y * 12).toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
-
+  tick({ pos, target, active, dt, frame }: Inputs) {
+    this.root.style.transform = `translate3d(${frame.tx.toFixed(2)}px, ${frame.ty.toFixed(2)}px, 0) scale(${frame.k.toFixed(4)})`;
+    const op = `${(frame.ox * 100).toFixed(2)}% 50%`;
+    if (op !== this.op) { this.op = op; this.root.style.setProperty("--op", op); }
     // the way into the store plays to its end, whatever the stepper does meanwhile
     if (this.entering) return;
     const goal = Math.round(target);

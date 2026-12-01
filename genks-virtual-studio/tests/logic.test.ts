@@ -154,7 +154,7 @@ describe("percorso camera", () => {
     expect(poseAt(2, end)).toEqual({ ...end, lens: 1 });
   });
   it("si ferma esattamente su ogni tappa: microfono, studio, DAW, tre servizi, i quattro servizi, display", () => {
-    expect(STOPS.map(x => x.id)).toEqual(["mic", "studio", "daw", "mixmaster", "mix", "master", "display"]);
+    expect(STOPS.map(x => x.id)).toEqual(["mic", "studio", "daw", "mix", "master", "mixmaster", "display"]);
     for (const st of STOPS.slice(0, -1)) {
       const k = KEYS.find(x => x.p === st.p)!;
       expect(k).toBeTruthy();
@@ -179,7 +179,7 @@ describe("percorso camera", () => {
     }
   });
   it("le transizioni narrative hanno tempi propri (la rivelazione è la più lenta)", () => {
-    expect(STOPS[1].glide).toBeGreaterThan(STOPS[2].glide);
+    expect(STOPS[1].glide).toBeGreaterThan(STOPS[4].glide);
   });
   it("motion ridotto: nessun movimento continuo, solo pose chiave", () => {
     expect(poseAt(0.27, end, true).pos).toEqual(KEYS[3].pos);

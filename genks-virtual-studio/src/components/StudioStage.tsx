@@ -48,7 +48,7 @@ const HOTSPOTS = [
   { id: "display", anchor: "display", label: "Entra nel Beat Store", stop: 6, Icon: Disc3 },
 ] as const;
 
-const SERVICE_STOPS: Record<string, number> = { mixmaster: 3, mix: 4, master: 5 };
+const SERVICE_STOPS: Record<string, number> = { mix: 3, master: 4, mixmaster: 5 };
 
 /** the four services under the spotlights are no longer a stop of the tour (nor of the preview): never shown */
 const LINEUP_STOP = -10;
@@ -346,8 +346,8 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
     plate?.addEventListener("error", onPlateFail);
     if (plate && plate.readyState >= 2) onPlateReady();
     const spot = (nx: number, ny: number) => frameToScreen(nx, ny, w, h, plateOx, plateK, plateTx, plateTy);
-    // the record on the turntable of the last stop (the still covers the stage like the film, scaled 1.06)
-    const turntableAt = () => { const q = frameToScreen(0.555, 0.43, w, h, 0.5, 1.06, 0, 0); return { x: q.x, y: q.y, r: q.unit * 0.24 }; };
+    // the record on the turntable of the last stop (its still is laid out exactly like the film)
+    const turntableAt = () => { const q = spot(0.555, 0.43); return { x: q.x, y: q.y, r: q.unit * 0.24 }; };
     const paintPlate = (now: number, dt: number, screenNow: string, reelShot: string | null, pos: number, dv: number) => {
       if (!plate) return;
       const t = now / 1000;
@@ -643,7 +643,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
         el.style.visibility = v < 0.15 ? "hidden" : "visible";
       });
       paintServices(pos, touring);
-      tour?.tick({ pos, target: stopTarget(), active: photo && touring && !reduced && dv === 0 && !stageEl.dataset.arriving, portrait, px: sp.x, py: sp.y, dt, shift: pos > 2.5 && pos < 5.5 ? -fx * w * 0.45 : 0 });
+      tour?.tick({ pos, target: stopTarget(), active: photo && touring && !reduced && dv === 0 && !stageEl.dataset.arriving, dt, frame: { k: plateK, tx: plateTx, ty: plateTy, ox: plateOx } });
       // the establishing shot has its own title, like the opening of a film
       const tv = touring && dv === 0 ? band(pos, 1, 1, 0.45) : 0;
       // captions of the services: one under each capsule (they are also the keyboard-accessible buttons)
@@ -833,7 +833,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
   );
 }
 
-const STOP_LABELS = ["Microfono", "Studio", "Monitor DAW", "Mix & Master", "Mix", "Master", "Beat Store"];
+const STOP_LABELS = ["Microfono", "Studio", "Monitor DAW", "Mix", "Master", "Mix & Master", "Beat Store"];
 
 /** Always on screen in the studio: jump to any service, or watch the preview again. */
 export function StudioDock() {
