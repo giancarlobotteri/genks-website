@@ -9,8 +9,11 @@ import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
 import { SitePage, sitePageFor } from "./site-pages.tsx";
 import { PaymentNotice } from "./payment-notice.tsx";
+import { bootReady } from "./lib/boot.ts";
 
 const page = sitePageFor(location.pathname);
+// the plain pages need no studio; anywhere else the loading screen never waits more than a few seconds
+if (page) bootReady(); else window.setTimeout(bootReady, 5000);
 createRoot(document.getElementById("root")!).render(
   <StrictMode>{page ? <SitePage page={page} /> : <><App /><CommerceCheckout /><PaymentNotice /></>}</StrictMode>,
 );

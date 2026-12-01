@@ -43,7 +43,7 @@ function Studio() {
     <>
       {screen !== "reel" && <TopNav items={items} />}
       <main id="top" className={s.screens}>
-        <Suspense fallback={<section id="studio" className={s.stageLoading} aria-busy="true"><p>Carico lo studio…</p></section>}>
+        <Suspense fallback={<section id="studio" className={s.stageLoading} aria-busy="true" aria-label="Carico lo studio" />}>
           <StudioStage noGl={noGl} onWebglFail={() => setNoGl(true)} />
         </Suspense>
         {screen === "reel" && <Reel />}

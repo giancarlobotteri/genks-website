@@ -7,7 +7,7 @@ import { useStudio } from "../store.tsx";
 import s from "../styles/vs.module.css";
 import { GenksSymbol } from "./brand.tsx";
 import { getFilmVideo, onFilmVideo, pickFilm, setReelFilm } from "../lib/film-media.ts";
-import { StreakIntro } from "./StreakIntro.tsx";
+import { onBootDone } from "../lib/boot.ts";
 import { prefersReducedMotion } from "./ui.tsx";
 import { KineticWords } from "./Wizard.tsx";
 
@@ -235,9 +235,17 @@ export function Reel() {
       ) : (
         null
       )}
-      {intro && i === 0 && <StreakIntro onReveal={startFilm} onDone={() => setIntro(false)} />}
+      {intro && i === 0 && <BootGate onReveal={startFilm} onDone={() => setIntro(false)} />}
     </div>
   );
 }
 
 
+
+/** The preview starts when the loading screen (the GENKS symbol) gives way. */
+function BootGate({ onReveal, onDone }: { onReveal: () => void; onDone: () => void }) {
+  const cb = useRef({ onReveal, onDone });
+  useEffect(() => { cb.current = { onReveal, onDone }; });
+  useEffect(() => onBootDone(() => { cb.current.onReveal(); window.setTimeout(() => cb.current.onDone(), 500); }), []);
+  return null;
+}

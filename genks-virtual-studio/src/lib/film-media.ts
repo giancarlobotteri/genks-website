@@ -17,11 +17,6 @@ export const FILM = {
   vault: `${import.meta.env.BASE_URL}film/vault.webp`, vaultDepth: `${import.meta.env.BASE_URL}film/vault-depth.webp`,
   /** the arrival at the microphone after the preview: a real dolly from far across the studio (Kling) */
   arrive: `${import.meta.env.BASE_URL}film/arrive.mp4`,
-  /** the scenes of the console stops (Seedance, from the frame of their stop): Mix (hands on the faders), Master (the meters) */
-  sceneMix: `${import.meta.env.BASE_URL}film/scene-mix.mp4`,
-  sceneMaster: `${import.meta.env.BASE_URL}film/scene-master.mp4`,
-  /** from the four services into the record vault: the way into the Beat Store */
-  toStore: `${import.meta.env.BASE_URL}film/to-store.mp4`,
 };
 
 // The film has one player, owned by the studio stage; the preview plays it, the tour scrubs it.

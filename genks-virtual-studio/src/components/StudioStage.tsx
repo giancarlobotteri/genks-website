@@ -18,6 +18,8 @@ import { band, clamp01, ease, lerpPose, poseAt, STOPS, type Pose, type V3 } from
 import { useStudio } from "../store.tsx";
 import s from "../styles/vs.module.css";
 import { prefersReducedMotion } from "./ui.tsx";
+import { bootReady } from "../lib/boot.ts";
+import { SceneTour } from "../lib/scene-tour.ts";
 
 export function detectQuality(): Quality {
   // Manual override for testing: ?quality=low or ?quality=high
@@ -47,8 +49,7 @@ const HOTSPOTS = [
 ] as const;
 
 const SERVICE_STOPS: Record<string, number> = { mix: 3, master: 4, mixmaster: 5 };
-/** the shots that play at their stop */
-const SCENES = [{ src: FILM.sceneMix, stop: 3 }, { src: FILM.sceneMaster, stop: 4 }];
+
 /** the four services together (at the end of the tour) */
 const LINEUP_STOP = 6;
 /** Reveal of the studio lights for each shot of the preview (0 = the microphone alone in the dark). */
@@ -72,8 +73,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
   const cutRef = useRef<HTMLDivElement>(null);
   const arriveRef = useRef<HTMLVideoElement>(null);
   // the scenes of the Mix and Master stops, and the way from the four services into the record vault
-  const sceneRefs = useRef<(HTMLVideoElement | null)[]>([]);
-  const toStoreRef = useRef<HTMLVideoElement>(null);
+  const scenesRef = useRef<HTMLDivElement>(null);
   // the pointer on a hotspot or a service caption also puts that object in the spotlight
   const domHover = useRef<string | null>(null);
   const [plateSrc] = useState(() => pickFilm({ motion: false }));
@@ -114,7 +114,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
   useEffect(() => { activateRef.current = activate; });
 
   useEffect(() => {
-    if (noGl) return;
+    if (noGl) { bootReady(); return; }
     const canvas = canvasRef.current!;
     let renderer: THREE.WebGLRenderer;
     try {
@@ -302,10 +302,10 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       const t = now / 1000;
       const idle = now - lastInput > 2600 && !reduced;
       if (idle) { pointer.x = Math.sin(t * 0.31) * 0.22; pointer.y = Math.cos(t * 0.23) * 0.14; }
-      const k = 1 - Math.exp(-dt * (idle ? 1.2 : 5));
+      const k = 1 - Math.exp(-dt * (idle ? 0.8 : 1.6));
       sp.x += (pointer.x - sp.x) * k; sp.y += (pointer.y - sp.y) * k;
       const wantLight = reduced ? 0.35 : idle ? 0.55 : 1;
-      lightAmt += (wantLight - lightAmt) * (1 - Math.exp(-dt * 3));
+      lightAmt += (wantLight - lightAmt) * (1 - Math.exp(-dt * 1.4));
       if (touchLight > 0) touchLight = Math.max(0, touchLight - dt * 0.4);
       const hid = (hoverId as string | null) ?? domHover.current;
       const hit = hid == null ? null : hid.startsWith("svc:") ? SPOTS.lineupObj[LINE_SPOTS.indexOf(hid)] : (SPOTS as unknown as Record<string, { x: number; y: number }>)[hid];
@@ -313,13 +313,13 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       const auto = !hit && autoSvc > 0.6 ? SPOTS.lineupObj[Math.floor(t / 2.2) % 4] : null;
       const at = hit ?? auto;
       if (at) hoverAt = [at.x, at.y];
-      hoverAmt += ((at ? 1 : 0) - hoverAmt) * (1 - Math.exp(-dt * 8));
+      hoverAmt += ((at ? 1 : 0) - hoverAmt) * (1 - Math.exp(-dt * 2.6));
       // the console fills most of the frame: leaning in on it made the picture pump under the mouse
-      leanAmt += ((hit && hid !== "mixer" ? 1 : 0) - leanAmt) * (1 - Math.exp(-dt * 6));
+      leanAmt += ((hit && hid !== "mixer" ? 1 : 0) - leanAmt) * (1 - Math.exp(-dt * 1.8));
       // a gentle camera move: enough to feel the depth, never enough to tear the edges
       const par: [number, number] = reduced ? [0, 0] : [-sp.x * 0.045, -sp.y * 0.028];
       // focus: a known object (hotspot / service) when hovered, otherwise whatever the mouse is on
-      const fk = 1 - Math.exp(-dt * 7);
+      const fk = 1 - Math.exp(-dt * 2.4);
       // only a real object takes the focus: moving the mouse elsewhere leaves the picture untouched
       const wantA = at ? 1 : 0;
       if (at) {
@@ -339,9 +339,12 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
     const onPlateReady = () => {
       if (photo) return;
       photo = true; stageEl.dataset.photo = "1";
+      bootReady();
       pixelRatio = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(pixelRatio); resize();
     };
-    const onPlateFail = () => { photo = false; delete stageEl.dataset.photo; };
+    const onPlateFail = () => { photo = false; delete stageEl.dataset.photo; bootReady(); };
+    // no film on this device (data saver): the 3D studio is the picture
+    if (!plateSrc) bootReady();
     plate?.addEventListener("loadeddata", onPlateReady);
     plate?.addEventListener("error", onPlateFail);
     if (plate && plate.readyState >= 2) onPlateReady();
@@ -462,48 +465,8 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       if (arriveState === "play" && (screenNow !== "studio" || stopPos() > 0.02 || live.current.base)) endArrive();
     };
 
-    // ---- the scenes: at the Mix and Master stops a real shot plays over the photograph (it starts on
-    // the very frame of the stop, so it cross-fades in without a jump); between them, the photograph again
-    const sceneEls = SCENES.map((_, i) => sceneRefs.current[i]);
-    const sceneOn = SCENES.map(() => false);
-    const toStoreEl = toStoreRef.current;
-    let toStoreOn = false, lastPos = 0;
-    const tickScenes = (pos: number, touring: boolean, dv: number) => {
-      const can = photo && touring && !reduced && dv === 0 && !stageEl.dataset.arriving;
-      SCENES.forEach((sc, i) => {
-        const el = sceneEls[i];
-        if (!el) return;
-        const near = can && Math.abs(pos - sc.stop) < 0.32;
-        if (near && !sceneOn[i] && el.readyState >= 2) {
-          sceneOn[i] = true;
-          try { el.currentTime = 0; } catch { /* not seekable yet */ }
-          el.play().catch(() => { sceneOn[i] = false; delete el.dataset.on; });
-          el.dataset.on = "1";
-        } else if (!near && sceneOn[i]) {
-          sceneOn[i] = false;
-          delete el.dataset.on;
-          window.setTimeout(() => { if (!sceneOn[i]) el.pause(); }, 400);
-        }
-      });
-      // the four services → Beat Store: the camera flies over the record into the vault
-      if (toStoreEl) {
-        const going = can && stopTarget() === STORE_STOP_INDEX && pos > LINEUP_STOP + 0.02 && pos >= lastPos;
-        if (going && !toStoreOn && toStoreEl.readyState >= 2 && pos < LINEUP_STOP + 0.5) {
-          toStoreOn = true;
-          try { toStoreEl.currentTime = 0; } catch { /* not seekable yet */ }
-          toStoreEl.playbackRate = 1.5;
-          toStoreEl.play().catch(() => { toStoreOn = false; delete toStoreEl.dataset.on; });
-          toStoreEl.dataset.on = "1";
-        }
-        // back towards the services, off the tour, or the shot is over (it ends on the vault itself)
-        if (toStoreOn && (toStoreEl.ended || pos < LINEUP_STOP + 0.02 || !touring || stopTarget() !== STORE_STOP_INDEX)) {
-          toStoreOn = false;
-          delete toStoreEl.dataset.on;
-          window.setTimeout(() => { if (!toStoreOn) toStoreEl.pause(); }, 600);
-        }
-      }
-      lastPos = pos;
-    };
+    // ---- from the DAW to the Beat Store: real shots, always moving, joined frame to frame (lib/scene-tour)
+    const tour = scenesRef.current && plateSrc ? new SceneTour(scenesRef.current) : null;
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -581,7 +544,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       // always alive: a slow orbit + breathing dolly around the subject, wider inside a service
       const inShot = shotId != null;
       const amp = reduced ? 0 : inShot ? 1 : 0.55;
-      const k = 1 - Math.exp(-dt * 4);
+      const k = 1 - Math.exp(-dt * 1.6);
       sp.x += (pointer.x - sp.x) * k; sp.y += (pointer.y - sp.y) * k;
       const yaw = (Math.sin(t * 0.19) * 0.07 + Math.sin(t * 0.07) * 0.04) * amp * (1 - dv) + sp.x * -0.12 * (reduced ? 0 : 1);
       const bob = (Math.sin(t * 0.23) * 0.02) * amp - sp.y * 0.06 * (reduced ? 0 : 1);
@@ -675,7 +638,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
         el.style.visibility = v < 0.15 ? "hidden" : "visible";
       });
       paintServices(pos, touring);
-      tickScenes(pos, touring, dv);
+      tour?.tick({ pos, target: stopTarget(), active: photo && touring && !reduced && dv === 0 && !stageEl.dataset.arriving, portrait, px: sp.x, py: sp.y, dt, shift: pos > 2.5 && pos < 5.5 ? -fx * w * 0.45 : 0 });
       // the establishing shot has its own title, like the opening of a film
       const tv = touring && dv === 0 ? band(pos, 1, 1, 0.45) : 0;
       // captions of the services: one under each capsule (they are also the keyboard-accessible buttons)
@@ -773,6 +736,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       setFilmVideo(null);
       plate?.dispose();
       living?.dispose();
+      tour?.dispose();
       window.removeEventListener("deviceorientation", onTilt);
       window.removeEventListener("touchend", askTilt);
       plate?.removeEventListener("error", onPlateFail);
@@ -793,10 +757,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       {!noGl && <div ref={cutRef} className={s.stageCut} aria-hidden="true" />}
       {!noGl && plateSrc && <video ref={arriveRef} className={s.stageArrive} src={FILM.arrive} muted playsInline preload="auto" aria-hidden="true" tabIndex={-1} />}
       {!noGl && plateSrc && <div className={s.stageArriveFlash} aria-hidden="true" />}
-      {!noGl && plateSrc && SCENES.map((sc, i) => (
-        <video key={sc.src} ref={el => { sceneRefs.current[i] = el; }} className={s.stageScene} src={sc.src} muted playsInline preload="auto" aria-hidden="true" tabIndex={-1} />
-      ))}
-      {!noGl && plateSrc && <video ref={toStoreRef} className={s.stageScene} src={FILM.toStore} muted playsInline preload="auto" aria-hidden="true" tabIndex={-1} />}
+      {!noGl && plateSrc && <div ref={scenesRef} className={s.sceneTour} aria-hidden="true" />}
       {!noGl && (
         <div ref={vaultRef} className={s.stageVault} aria-hidden="true">
           <span className={s.vaultBeam} /><span className={s.vaultBeam} />
@@ -850,8 +811,8 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
         <div ref={anatomyRef} className={s.anatomy} role="region" aria-label="I servizi GENKS">
           <div className={s.anatomyText}>
             <p className={s.kicker}>I servizi GENKS</p>
-            <h2>Quattro servizi,<br />sotto i riflettori.</h2>
-            <p>Scegli da dove partire: ogni servizio ha la sua schermata, e puoi cambiare idea in ogni momento.</p>
+            <h2>Scegli uno di questi<br />4 servizi.</h2>
+            <p>Oppure scorri per andare direttamente al catalogo dei beat.</p>
           </div>
           {lineupItems.map((c, i) => (
             <button key={c.id} type="button" ref={el => { calloutRefs.current[i] = el; }} className={s.lineCap} onClick={c.go}
