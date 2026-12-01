@@ -1,7 +1,7 @@
 import { ArrowRight, ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 import { formatEuro } from "../lib/catalog.ts";
-import { getDirector, setAfterReel, setReelChoosing, setReelShot } from "../lib/director.ts";
+import { setAfterReel, setReelChoosing, setReelShot } from "../lib/director.ts";
 import { enterStore, goService, goStudio } from "../lib/nav.ts";
 import { useStudio } from "../store.tsx";
 import s from "../styles/vs.module.css";
@@ -26,7 +26,6 @@ type Chapter = {
  */
 
 const SEEN = "genks:vs:reel";
-const wasSeen = () => { try { return sessionStorage.getItem(SEEN) === "1"; } catch { return false; } };
 const markSeen = () => { try { sessionStorage.setItem(SEEN, "1"); } catch { /* private mode */ } };
 
 /** Kinetic headline: every word rises out of its own mask, one after another, line by line. */
@@ -62,7 +61,8 @@ export function Reel() {
     { id: "store", shot: "reel:store", ms: 5600, at: 11.5, short: [`${beats} beat`, "pronti da ascoltare."], num: "04", kicker: "Beat Store", title: [`${beats} beat originali,`, "pronti da ascoltare."], text: "Anteprime istantanee e licenze chiare, dall’MP3 all’esclusiva.", chips: ["Anteprime", "MP3 · WAV · Stems", "Licenze chiare"], cta: { label: "Apri il Beat Store", go: () => void enterStore() } },
   ], [content, beats]);
 
-  const [i, setI] = useState(() => (reduced || (wasSeen() && !getDirector().reelFromStart) ? chapters.length : 0));
+  // the preview opens every visit (also after a reload); "Salta" goes straight to the studio
+  const [i, setI] = useState(() => (reduced ? chapters.length : 0));
   const [paused, setPaused] = useState(false);
   // opening titles (light streaks → GENKS symbol) when the preview starts from its first chapter
   const [intro, setIntro] = useState(() => !reduced && i === 0);
