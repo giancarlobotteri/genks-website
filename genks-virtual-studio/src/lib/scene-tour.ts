@@ -49,6 +49,9 @@ export class SceneTour {
 
   constructor(private root: HTMLElement) {}
 
+  /** a camera move is playing: the buttons of the stop wait for it to land */
+  get busy() { return this.moving != null; }
+
   /** a still for the stops that rest on one */
   private media(src: string): Media {
     if (!src.endsWith(".webp")) return this.vid(src, true);

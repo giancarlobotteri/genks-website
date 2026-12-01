@@ -630,7 +630,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
         if (!el) return;
         if (photo) { const q = hs.id === "display" ? { x: w / 2, y: h * 0.46 } : spot(SPOTS[hs.id].x, SPOTS[hs.id].y); tmp.set((q.x / w) * 2 - 1, 1 - (q.y / h) * 2, 0); }
         else { rig.anchors[hs.anchor].getWorldPosition(tmp); tmp.project(camera); }
-        const v = tmp.z > 1 || !touring || dv > 0.02 ? 0 : band(pos, hs.stop, hs.stop, 0.3);
+        const v = tmp.z > 1 || !touring || dv > 0.02 || tour?.busy ? 0 : band(pos, hs.stop, hs.stop, 0.3);
         // keep the button and its label inside the screen on narrow phones
         const sx = Math.min(w - 90, Math.max(90, ((tmp.x + 1) / 2) * w));
         el.style.transform = `translate3d(${sx}px, ${((1 - tmp.y) / 2) * h}px, 0)`;
