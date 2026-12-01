@@ -45,13 +45,13 @@ type Props = { noGl: boolean; onWebglFail: () => void };
 const HOTSPOTS = [
   { id: "mic", anchor: "micHot", label: "Prenota una sessione", stop: 0, Icon: Mic },
   { id: "screen", anchor: "screen", label: "Beat su misura", stop: 2, Icon: MonitorPlay },
-  { id: "display", anchor: "display", label: "Entra nel Beat Store", stop: 7, Icon: Disc3 },
+  { id: "display", anchor: "display", label: "Entra nel Beat Store", stop: 6, Icon: Disc3 },
 ] as const;
 
 const SERVICE_STOPS: Record<string, number> = { mix: 3, master: 4, mixmaster: 5 };
 
-/** the four services together (at the end of the tour) */
-const LINEUP_STOP = 6;
+/** the four services under the spotlights are no longer a stop of the tour (nor of the preview): never shown */
+const LINEUP_STOP = -10;
 /** Reveal of the studio lights for each shot of the preview (0 = the microphone alone in the dark). */
 const REEL_REVEAL: Record<string, number> = { "reel:dark": 0.02, "reel:intro": 0.45, "reel:rec": 0.03, "reel:custom": 0.8, "reel:mix": 1, "reel:store": 1, "reel:choose": 0.9 };
 
@@ -82,14 +82,6 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
   // bumped when the phone gives the WebGL context back after a memory-pressure loss: the scene is rebuilt
   const [glGen, setGlGen] = useState(0);
   const services = content.mix;
-  const minPrice = (xs: { price: number | null }[]) => xs.reduce<number | null>((m, p) => (p.price == null ? m : m == null ? p.price : Math.min(m, p.price)), null);
-  const fromRec = minPrice(content.recording), fromMix = minPrice(content.mix);
-  const lineupItems = [
-    { id: "recording", title: "Registrazione", meta: fromRec != null ? `da ${formatEuro(fromRec)}` : "su richiesta", go: () => void goService("recording") },
-    { id: "custom", title: "Beat su misura", meta: content.customBeat.priceFrom != null ? `da ${formatEuro(content.customBeat.priceFrom)}` : "su preventivo", go: () => void goService("custom") },
-    { id: "mix", title: "Mix & Master", meta: fromMix != null ? `da ${formatEuro(fromMix)}` : "su preventivo", go: () => void goService("mix") },
-    { id: "store", title: "Beat Store", meta: `${content.beats.filter(b => b.status === "published").length} beat pronti`, go: () => void enterStore() },
-  ];
 
   // Opening a service = the camera flies to its object; inner steps refine the framing (see lib/shots).
   useEffect(() => {
@@ -221,16 +213,14 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
     // The objects of the studio are clickable themselves: hover lights them up, a click opens their service.
     const ray = new THREE.Raycaster(), ndc = new THREE.Vector2(), sph = new THREE.Sphere();
     let hoverId: HitId | null = null, canHit = false, curPos = 0;
-    const LINE_IDS: HitId[] = ["svc:recording", "svc:custom", "svc:mix", "svc:store"];
     const hitAt = (cx: number, cy: number): HitId | null => {
       if (!canHit) return null;
       if (photo) {
         // the objects of the footage: a circle around each one, only at its own stop
         const r = canvas.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
         // the Beat Store stop is the record vault itself: its centre opens the store
-        if (curPos > 6.5) return Math.hypot(x - w / 2, y - h * 0.46) < Math.min(w, h) * 0.28 ? "svc:store" : null;
+        if (curPos > 5.5) return Math.hypot(x - w / 2, y - h * 0.46) < Math.min(w, h) * 0.28 ? "svc:store" : null;
         const cand: [HitId, { x: number; y: number; r: number }][] = curPos < 0.5 ? [["mic", SPOTS.mic]]
-          : curPos > 5.5 && curPos < 6.5 ? LINE_IDS.map((id, i) => [id, { ...SPOTS.lineupObj[i], r: 0.075 }] as [HitId, { x: number; y: number; r: number }])
           : curPos > 1.5 && curPos < 2.5 ? [["screen", SPOTS.screen]] : curPos > 2.5 && curPos < 5.5 ? [["mixer", SPOTS.mixer]] : [];
         for (const [id, c] of cand) { const q = spot(c.x, c.y); if (Math.hypot(x - q.x, y - q.y) < c.r * q.unit) return id; }
         return null;
@@ -808,22 +798,6 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       )}
 
       {!noGl && (
-        <div ref={anatomyRef} className={s.anatomy} role="region" aria-label="I servizi GENKS">
-          <div className={s.anatomyText}>
-            <p className={s.kicker}>I servizi GENKS</p>
-            <h2>Scegli uno di questi<br />4 servizi.</h2>
-            <p>Oppure scorri per andare direttamente al catalogo dei beat.</p>
-          </div>
-          {lineupItems.map((c, i) => (
-            <button key={c.id} type="button" ref={el => { calloutRefs.current[i] = el; }} className={s.lineCap} onClick={c.go}
-              onPointerEnter={() => { domHover.current = `svc:${c.id}`; }} onPointerLeave={() => { domHover.current = null; }} onFocus={() => { domHover.current = `svc:${c.id}`; }} onBlur={() => { domHover.current = null; }}>
-              <strong>{c.title}</strong><small>{c.meta}</small>
-            </button>
-          ))}
-        </div>
-      )}
-
-      {!noGl && (
         <div ref={titleRef} className={s.studioTitle} aria-hidden="true">
           <span className={s.studioKicker}>GENKS · Studio</span>
           <span className={s.studioName}>Un unico spazio,<br />tre servizi.</span>
@@ -844,7 +818,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
   );
 }
 
-const STOP_LABELS = ["Microfono", "Studio", "Monitor DAW", "Mix", "Master", "Mix & Master", "Servizi", "Beat Store"];
+const STOP_LABELS = ["Microfono", "Studio", "Monitor DAW", "Mix", "Master", "Mix & Master", "Beat Store"];
 
 /** Always on screen in the studio: jump to any service, or watch the preview again. */
 export function StudioDock() {

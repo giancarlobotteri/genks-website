@@ -154,7 +154,7 @@ describe("percorso camera", () => {
     expect(poseAt(2, end)).toEqual({ ...end, lens: 1 });
   });
   it("si ferma esattamente su ogni tappa: microfono, studio, DAW, tre servizi, i quattro servizi, display", () => {
-    expect(STOPS.map(x => x.id)).toEqual(["mic", "studio", "daw", "mix", "master", "mixmaster", "services", "display"]);
+    expect(STOPS.map(x => x.id)).toEqual(["mic", "studio", "daw", "mix", "master", "mixmaster", "display"]);
     for (const st of STOPS.slice(0, -1)) {
       const k = KEYS.find(x => x.p === st.p)!;
       expect(k).toBeTruthy();

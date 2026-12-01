@@ -37,7 +37,7 @@ export const getFilmVideo = () => filmVideo;
 export const setReelFilm = (on: boolean) => { reelFilm = on; };
 export const isReelFilm = () => reelFilm;
 /** Portrait screens during the preview: where the subject is across the film (crop position, %). */
-const FILM_PAN: [number, number][] = [[0, 50], [2.4, 50], [2.7, 24], [4.6, 76], [5.1, 50], [13, 50]];
+const FILM_PAN: [number, number][] = [[0, 50], [13, 50]];
 export const panAt = (t: number) => {
   for (let k = 0; k < FILM_PAN.length - 1; k++) {
     const [t0, x0] = FILM_PAN[k], [t1, x1] = FILM_PAN[k + 1];
@@ -63,16 +63,16 @@ export function pickFilm(opts: { motion?: boolean } = {}): string | null {
 
 /**
  * The moment of the take that is each stop of the tour (s): mic, studio, DAW, Mix, Master, Mix & Master,
- * the four services together, and the Beat Store (its own place, the record vault: not in the film).
+ * and the Beat Store (its own place, the record vault: not in the film).
  * Mix, Master and Mix & Master are three moments of the one sharp push into the console (11.2 → 12.4 s).
  */
-export const STOP_T = [0.6, 5.8, 7.6, 11.17, 11.85, 12.4, 3.4, 3.4];
+export const STOP_T = [0.6, 5.8, 7.6, 11.17, 11.85, 12.4, 12.4];
 /** stops reached by a cut (a quick dip through the dark) rather than by moving through the footage */
 // (3, the console: between the DAW and the console the take whips around the desk, out of focus;
 // scrubbing through it at scroll speed looked broken, so the console is reached by a cut)
-const CUT_TO = new Set([1, 3, 6, 7]);
+const CUT_TO = new Set([1, 3, 6]);
 /** the stop of the Beat Store: the photographic record vault */
-export const STORE_STOP_INDEX = 7;
+export const STORE_STOP_INDEX = 6;
 /** the record of the Beat Store on its plinth, in the frame of the four services */
 export const STORE_T = 3.4;
 export const VINYL = { x: 0.7734, y: 0.3528, r: 0.106 };

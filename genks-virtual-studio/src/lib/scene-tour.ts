@@ -17,7 +17,7 @@ const url = (n: string) => `${BASE}${n}.mp4`;
 const still = (n: string) => `${BASE}${n}.webp`;
 
 /** what shows while resting on a stop: a seamless loop (.mp4) or a sharp still with a camera drift (.webp) */
-export const LOOPS: Record<number, string> = { 3: still("still-mix"), 4: still("still-master"), 5: still("still-mixmaster"), 6: url("loop-services") };
+export const LOOPS: Record<number, string> = { 3: still("still-mix"), 4: still("still-master"), 5: still("still-mixmaster") };
 
 type Media = HTMLVideoElement | HTMLImageElement;
 const isVideo = (el: Media): el is HTMLVideoElement => el instanceof HTMLVideoElement;
@@ -27,10 +27,10 @@ export const MOVES: Record<number, { fwd: string; rev: string }> = {
   2: { fwd: url("daw-mix"), rev: url("daw-mix-rev") },
   3: { fwd: url("mix-master"), rev: url("mix-master-rev") },
   4: { fwd: url("master-mixmaster"), rev: url("master-mixmaster-rev") },
-  5: { fwd: url("mixmaster-services"), rev: url("mixmaster-services-rev") },
-  6: { fwd: url("services-store"), rev: url("services-store-rev") },
+  // from the whole console to the turntable beside it: the record lifts, the zoom through its label opens the vault
+  5: { fwd: url("mixmaster-store"), rev: url("mixmaster-store-rev") },
 };
-const FIRST = 2, LAST = 7;
+const FIRST = 2, LAST = 6;
 /** the moves play a little faster than the shot was filmed: a scroll is answered in about two seconds */
 const MOVE_RATE = 2.2;
 
@@ -45,7 +45,6 @@ export class SceneTour {
   private moving: { el: HTMLVideoElement; to: number } | null = null;
   private z = 1;
   private cam = { x: 0, y: 0 };
-  private portrait = false;
 
   constructor(private root: HTMLElement) {}
 
@@ -115,17 +114,15 @@ export class SceneTour {
     this.show(el && ready(el) ? el : null);
   }
 
-  /** phones in portrait keep the photograph at the four services: it is framed to show all four */
-  private loopOf(stop: number) { return this.portrait && stop === 6 ? undefined : LOOPS[stop]; }
+  private loopOf(stop: number) { return LOOPS[stop]; }
 
-  tick({ pos, target, active, portrait, px, py, dt, shift = 0 }: Inputs) {
+  tick({ pos, target, active, px, py, dt, shift = 0 }: Inputs) {
     // the camera moves with the pointer too, slowly, like a hand-held camera
     const k = 1 - Math.exp(-dt * 1.4);
     this.cam.x += (px - this.cam.x) * k; this.cam.y += (py - this.cam.y) * k;
     // sliding the picture needs a margin: it grows just enough to never show an edge
     const w = this.root.clientWidth || 1, sc = 1.06 + (2 * Math.abs(shift)) / w;
     this.root.style.transform = `translate3d(${(shift - this.cam.x * 18).toFixed(2)}px, ${(-this.cam.y * 12).toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
-    this.portrait = portrait;
 
     const goal = Math.round(target);
     if (!active || pos < FIRST - 0.6 || pos > LAST + 0.6) {
