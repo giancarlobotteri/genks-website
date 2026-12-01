@@ -62,15 +62,16 @@ export function pickFilm(opts: { motion?: boolean } = {}): string | null {
 }
 
 /**
- * The moment of the take that is each stop of the tour (s): mic, studio, DAW, Mix, Master, Mix & Master,
- * and the Beat Store (its own place, the record vault: not in the film).
- * Mix, Master and Mix & Master are three moments of the one sharp push into the console (11.2 → 12.4 s).
+ * The moment of the take that is each stop of the tour (s): mic, studio, DAW, then the one console of the
+ * film in the order the camera meets it (Mix & Master: the whole console; Mix: the faders; Master: the
+ * loudness screen at -14 LUFS, part of the console from its first appearance), and the Beat Store (its
+ * own place, the record vault: not in the film). Between the console stops the picture is the take itself.
  */
-export const STOP_T = [0.6, 5.8, 7.6, 11.17, 11.85, 12.4, 12.4];
+export const STOP_T = [0.6, 5.8, 7.6, 8.92, 9.5, 12.85, 12.85];
 /** stops reached by a cut (a quick dip through the dark) rather than by moving through the footage */
 // (3, the console: between the DAW and the console the take whips around the desk, out of focus;
 // scrubbing through it at scroll speed looked broken, so the console is reached by a cut)
-const CUT_TO = new Set([1, 3, 6]);
+const CUT_TO = new Set([1, 3]);
 /** the stop of the Beat Store: the photographic record vault */
 export const STORE_STOP_INDEX = 6;
 /** the record of the Beat Store on its plinth, in the frame of the four services */
@@ -86,8 +87,8 @@ export function filmTimeAt(pos: number) {
 }
 /** Film time for the preview shots and the service screens. */
 export const SHOT_T: Record<string, number> = {
-  "reel:choose": 5.8, "reel:intro": 5.8, "reel:dark": 0.6, "reel:rec": 0.6, "reel:custom": 7.6, "reel:mix": 11.17, "reel:store": STORE_T,
-  rec: 0.6, custom: 7.6, mix: 11.17, "mix:mix": 11.17, "mix:master": 11.85, "mix:mixmaster": 12.4, "mix:remote": 11.17,
+  "reel:choose": 5.8, "reel:intro": 5.8, "reel:dark": 0.6, "reel:rec": 0.6, "reel:custom": 7.6, "reel:mix": 9.5, "reel:store": STORE_T,
+  rec: 0.6, custom: 7.6, mix: 8.92, "mix:mix": 9.5, "mix:master": 12.85, "mix:mixmaster": 8.92, "mix:remote": 8.92,
 };
 
 /** Where things are in the picture (fractions of the 16:9 frame) at their stop. */

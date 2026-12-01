@@ -14,25 +14,27 @@
  */
 const BASE = `${import.meta.env.BASE_URL}film/scenes/`;
 const url = (n: string) => `${BASE}${n}.mp4`;
-const still = (n: string) => `${BASE}${n}.webp`;
 
 /** what shows while resting on a stop: a seamless loop (.mp4) or a sharp still with a camera drift (.webp) */
-export const LOOPS: Record<number, string> = { 3: still("still-mix"), 4: still("still-master"), 5: still("still-mixmaster") };
+// the DAW rests on the very frame of the film it shows (and the move to the console starts on it): from
+// there to the Beat Store the picture is always one of these shots, never the photograph scrubbing underneath
+const still = (n: string) => `${BASE}${n}.webp`;
+// the console stops are the film itself (one console from start to end); the last stop is the turntable beside it
+export const LOOPS: Record<number, string> = { 6: still("still-turntable") };
 
 type Media = HTMLVideoElement | HTMLImageElement;
 const isVideo = (el: Media): el is HTMLVideoElement => el instanceof HTMLVideoElement;
 const ready = (el: Media, n = 2) => (isVideo(el) ? el.readyState >= n : el.complete && el.naturalWidth > 0);
 /** the move from stop k to k+1 (and the same move backwards) */
-export const MOVES: Record<number, { fwd: string; rev: string }> = {
-  2: { fwd: url("daw-mix"), rev: url("daw-mix-rev") },
-  3: { fwd: url("mix-master"), rev: url("mix-master-rev") },
-  4: { fwd: url("master-mixmaster"), rev: url("master-mixmaster-rev") },
-  // from the whole console to the turntable beside it: the record lifts, the zoom through its label opens the vault
-  5: { fwd: url("mixmaster-store"), rev: url("mixmaster-store-rev") },
-};
-const FIRST = 2, LAST = 6;
-/** the moves play a little faster than the shot was filmed: a scroll is answered in about two seconds */
-const MOVE_RATE = 2.2;
+// no camera moves between stops any more: the console is the film's own take, the turntable is reached by a dissolve
+export const MOVES: Record<number, { fwd: string; rev: string }> = {};
+/** clicking the turntable: the record lifts off, faces the camera, the zoom through its label opens the vault */
+const ENTER = url("to-store");
+const FIRST = 6, LAST = 6;
+/** the moves play a little faster than the shot was filmed, slow enough to be seen as one camera move */
+const MOVE_RATE = 1.4;
+/** a move that has not downloaded after this long is skipped (the picture cuts to the next stop) */
+const WAIT_MAX = 6;
 
 /** shift: how far the picture should slide sideways (px), away from a card covering part of the screen */
 type Inputs = { pos: number; target: number; active: boolean; portrait: boolean; px: number; py: number; dt: number; shift?: number };
@@ -43,13 +45,35 @@ export class SceneTour {
   /** the stop whose picture is on screen (fractional stops are never shown) */
   private at = -1;
   private moving: { el: HTMLVideoElement; to: number } | null = null;
+  /** the next move is still downloading: the picture holds on the current stop (and the cards wait) */
+  private pending: { to: number; t: number } | null = null;
+  private urls: string[] = [];
   private z = 1;
   private cam = { x: 0, y: 0 };
 
-  constructor(private root: HTMLElement) {}
+  // the still of the last stop is decoded in advance: it dissolves in, never pops
+  constructor(private root: HTMLElement) { window.setTimeout(() => Object.values(LOOPS).forEach(l => this.media(l)), 1500); }
 
-  /** a camera move is playing: the buttons of the stop wait for it to land */
-  get busy() { return this.moving != null; }
+  /** a camera move is playing (or about to): the buttons and the card of the stop wait for it to land */
+  get busy() { return this.moving != null || this.pending != null || this.entering; }
+  private entering = false;
+
+  /** the visitor clicked the turntable: play the way into the Beat Store, then hand over to the store */
+  enter(done: () => void) {
+    if (this.entering) return;
+    const el = this.vid(ENTER);
+    this.entering = true;
+    let waited = 0;
+    const go = () => {
+      if (el.readyState < 3 && waited < 4000) { waited += 100; window.setTimeout(go, 100); return; }
+      if (el.readyState < 2) { this.entering = false; done(); return; }
+      el.playbackRate = 1.15;
+      this.show(el, 0);
+      const end = () => { el.removeEventListener("ended", end); done(); window.setTimeout(() => { this.entering = false; }, 1200); };
+      el.addEventListener("ended", end);
+    };
+    go();
+  }
 
   /** a still for the stops that rest on one */
   private media(src: string): Media {
@@ -71,7 +95,12 @@ export class SceneTour {
       v = document.createElement("video");
       v.muted = true; v.playsInline = true; v.preload = "auto"; v.loop = loop;
       v.setAttribute("aria-hidden", "true"); v.tabIndex = -1;
-      v.src = src;
+      // the whole file is downloaded before it can play: a move never starts half-buffered and stalls
+      const el = v;
+      if (loop) el.src = src;
+      else fetch(src).then(r => (r.ok ? r.blob() : Promise.reject(new Error(String(r.status))))).then(b => {
+        const u = URL.createObjectURL(b); this.urls.push(u); el.src = u; el.load();
+      }).catch(() => { el.src = src; });
       this.root.appendChild(v);
       this.vids.set(src, v);
     }
@@ -83,6 +112,7 @@ export class SceneTour {
     const loop = this.loopOf(stop);
     if (loop) this.media(loop);
     if (MOVES[stop]) this.vid(MOVES[stop].fwd);
+    if (stop === LAST) this.vid(ENTER);
     if (MOVES[stop - 1]) this.vid(MOVES[stop - 1].rev);
     for (const k of [stop + 1, stop - 1]) { const l = this.loopOf(k); if (l && k >= FIRST && k <= LAST) this.media(l); }
   }
@@ -124,10 +154,12 @@ export class SceneTour {
     const w = this.root.clientWidth || 1, sc = 1.06 + (2 * Math.abs(shift)) / w;
     this.root.style.transform = `translate3d(${(shift - this.cam.x * 18).toFixed(2)}px, ${(-this.cam.y * 12).toFixed(2)}px, 0) scale(${sc.toFixed(4)})`;
 
+    // the way into the store plays to its end, whatever the stepper does meanwhile
+    if (this.entering) return;
     const goal = Math.round(target);
     if (!active || pos < FIRST - 0.6 || pos > LAST + 0.6) {
       if (this.shown) this.show(null);
-      this.moving = null; this.at = -1;
+      this.moving = null; this.pending = null; this.at = -1;
       return;
     }
     this.preload(goal);
@@ -159,6 +191,7 @@ export class SceneTour {
     }
 
     if (goal === this.at) {
+      this.pending = null;
       // resting: make sure the loop is up once it has loaded
       const src = this.loopOf(this.at);
       if (src && !this.shown) { const el = this.media(src); if (ready(el)) this.show(el); }
@@ -168,7 +201,15 @@ export class SceneTour {
     const dir = Math.sign(goal - this.at), seg = dir > 0 ? this.at : this.at - 1, to = this.at + dir;
     const mv = MOVES[seg];
     const el = mv ? this.vid(dir > 0 ? mv.fwd : mv.rev) : null;
-    if (!el || el.readyState < 3) { this.rest(to); return; }
+    if (!el) { this.pending = null; this.rest(to); return; }
+    if (el.readyState < 3) {
+      // hold the picture until the move can play from its first frame to its last
+      if (!this.pending || this.pending.to !== to) this.pending = { to, t: 0 };
+      this.pending.t += dt;
+      if (this.pending.t > WAIT_MAX) { this.pending = null; this.rest(to); }
+      return;
+    }
+    this.pending = null;
     el.playbackRate = MOVE_RATE;
     this.moving = { el, to };
     this.show(el, 0);
@@ -177,5 +218,6 @@ export class SceneTour {
   dispose() {
     this.vids.forEach(v => { if (isVideo(v)) { v.pause(); v.removeAttribute("src"); v.load(); } v.remove(); });
     this.vids.clear();
+    this.urls.forEach(u => URL.revokeObjectURL(u)); this.urls = [];
   }
 }

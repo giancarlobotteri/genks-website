@@ -9,7 +9,7 @@ import { FILM, SHOT_T, SPOTS, STOP_T, STORE_STOP_INDEX, STORE_T, VINYL, filmTime
 import { createLivingPlate } from "../scene/living-plate.ts";
 import { FilmSeq } from "../lib/film-seq.ts";
 import { getDive, getSubShot, setSubShot } from "../lib/shots.ts";
-import { goToStop, installStepper, isMoving, overshoot, stopPos, stopTarget, tickStepper } from "../lib/stepper.ts";
+import { goToStop, installStepper, isMoving, stopPos, stopTarget, tickStepper } from "../lib/stepper.ts";
 import { arcFor, drift, durFor, orbitPose, SHOTS } from "../scene/shot-table.ts";
 import { buildStudio, type ConsoleMode, type HitId, type Quality } from "../scene/build-studio.ts";
 import { createCinemaFx, type CinemaFx } from "../scene/cinema-fx.ts";
@@ -48,7 +48,7 @@ const HOTSPOTS = [
   { id: "display", anchor: "display", label: "Entra nel Beat Store", stop: 6, Icon: Disc3 },
 ] as const;
 
-const SERVICE_STOPS: Record<string, number> = { mix: 3, master: 4, mixmaster: 5 };
+const SERVICE_STOPS: Record<string, number> = { mixmaster: 3, mix: 4, master: 5 };
 
 /** the four services under the spotlights are no longer a stop of the tour (nor of the preview): never shown */
 const LINEUP_STOP = -10;
@@ -81,7 +81,8 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
   const [ready, setReady] = useState(false);
   // bumped when the phone gives the WebGL context back after a memory-pressure loss: the scene is rebuilt
   const [glGen, setGlGen] = useState(0);
-  const services = content.mix;
+  // in the order the tour meets them on the console
+  const services = [...content.mix].sort((a, b) => (SERVICE_STOPS[a.id] ?? 9) - (SERVICE_STOPS[b.id] ?? 9));
 
   // Opening a service = the camera flies to its object; inner steps refine the framing (see lib/shots).
   useEffect(() => {
@@ -92,15 +93,18 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
   }, [panel]);
 
   // Virtual step-by-step tour of the studio; pushing past the display enters the Beat Store.
-  useEffect(() => installStepper(STOPS.length, () => void enterStore(), STOPS.map(x => x.glide)), []);
+  // past the last stop nothing happens: the Beat Store opens with a click on the turntable, like the microphone
+  useEffect(() => installStepper(STOPS.length, () => {}, STOPS.map(x => x.glide)), []);
 
+  // the turntable plays the way into the store first (set by the studio loop when the shots are on)
+  const storeRef = useRef<() => void>(() => void enterStore());
   const activate = (id: string) => {
     if (id === "mic") void goService("recording");
     else if (id === "screen") void goService("custom");
     else if (id === "mixer" || id === "svc:mix") void goService("mix");
     else if (id === "svc:recording") void goService("recording");
     else if (id === "svc:custom") void goService("custom");
-    else void enterStore();
+    else storeRef.current();
   };
   const activateRef = useRef(activate);
   useEffect(() => { activateRef.current = activate; });
@@ -219,7 +223,8 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
         // the objects of the footage: a circle around each one, only at its own stop
         const r = canvas.getBoundingClientRect(), x = cx - r.left, y = cy - r.top;
         // the Beat Store stop is the record vault itself: its centre opens the store
-        if (curPos > 5.5) return Math.hypot(x - w / 2, y - h * 0.46) < Math.min(w, h) * 0.28 ? "svc:store" : null;
+        // the last stop: the turntable (or, without the shots, the record vault)
+        if (curPos > 5.5) { const q = turntableAt(); return Math.hypot(x - q.x, y - q.y) < q.r ? "svc:store" : null; }
         const cand: [HitId, { x: number; y: number; r: number }][] = curPos < 0.5 ? [["mic", SPOTS.mic]]
           : curPos > 1.5 && curPos < 2.5 ? [["screen", SPOTS.screen]] : curPos > 2.5 && curPos < 5.5 ? [["mixer", SPOTS.mixer]] : [];
         for (const [id, c] of cand) { const q = spot(c.x, c.y); if (Math.hypot(x - q.x, y - q.y) < c.r * q.unit) return id; }
@@ -321,6 +326,8 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       return { par, light, mouse: [pointer.x + 0.5, pointer.y + 0.5] as [number, number], time: t, focus: { ...focus } };
     };
     let spinA = 0, spinV = 0, srcNow: "film" | "vault" = "film", srcDipT0 = -1;
+    // the film is coming: until its first frame is drawn the screen stays black (never the 3D studio underneath)
+    let plateFailed = false;
     let photo = false, plateT = -1, plateK = 1, plateTx = 0, plateTy = 0, plateOx = 0.5;
     // a change of screen far away in the footage is a cut (a quick dip through the dark), not a rewind
     let cutT0 = -1, cutTo = 0, cutDone = false;
@@ -332,13 +339,15 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       bootReady();
       pixelRatio = Math.min(window.devicePixelRatio || 1, 2); renderer.setPixelRatio(pixelRatio); resize();
     };
-    const onPlateFail = () => { photo = false; delete stageEl.dataset.photo; bootReady(); };
+    const onPlateFail = () => { photo = false; plateFailed = true; delete stageEl.dataset.photo; bootReady(); };
     // no film on this device (data saver): the 3D studio is the picture
     if (!plateSrc) bootReady();
     plate?.addEventListener("loadeddata", onPlateReady);
     plate?.addEventListener("error", onPlateFail);
     if (plate && plate.readyState >= 2) onPlateReady();
     const spot = (nx: number, ny: number) => frameToScreen(nx, ny, w, h, plateOx, plateK, plateTx, plateTy);
+    // the record on the turntable of the last stop (the still covers the stage like the film, scaled 1.06)
+    const turntableAt = () => { const q = frameToScreen(0.555, 0.43, w, h, 0.5, 1.06, 0, 0); return { x: q.x, y: q.y, r: q.unit * 0.24 }; };
     const paintPlate = (now: number, dt: number, screenNow: string, reelShot: string | null, pos: number, dv: number) => {
       if (!plate) return;
       const t = now / 1000;
@@ -347,7 +356,8 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       // the Beat Store stop, and the way into the store from anywhere: its own place, the record vault
       // (reached by a quick dip through the dark, never through the room of the four services)
       const touringStore = screenNow === "studio" && !base && pos > STORE_STOP_INDEX - 0.5;
-      const wantVault = !playing && (touringStore || dv > 0);
+      // with the shots on, the last stop is the turntable (drawn over the photograph): the vault comes after the click
+      const wantVault = !playing && ((touringStore && !(tour && !reduced)) || dv > 0);
       if (wantVault !== (srcNow === "vault") && srcDipT0 < 0) srcDipT0 = now;
       if (srcDipT0 >= 0) {
         const u = (now - srcDipT0) / 1000;
@@ -414,8 +424,10 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       }
       // the preview is a film: it plays clean, without the hand-held light and the camera move
       if (playing) { io.par = [0, 0]; io.light = [io.light[0], io.light[1], 0]; io.focus.a = 0; }
-      living?.render({ focus: io.focus, source: "film", w, h, ox: plateOx, k: plateK, tx: plateTx, ty: plateTy, par: io.par, light: io.light, hover: hoverAmt > 0.01 ? [hoverAt[0], hoverAt[1], hoverAmt] : null, mouse: io.mouse, time: io.time, dust: 0,
+      const drawn = living?.render({ focus: io.focus, source: "film", w, h, ox: plateOx, k: plateK, tx: plateTx, ty: plateTy, par: io.par, light: io.light, hover: hoverAmt > 0.01 ? [hoverAt[0], hoverAt[1], hoverAmt] : null, mouse: io.mouse, time: io.time, dust: 0,
         spin: onVinyl && spinV > 0.01 ? { x: VINYL.x, y: VINYL.y, r: VINYL.r, a: -spinA } : null });
+      // no frame of the film near this moment yet: black, not whatever the canvas held before
+      if (drawn === false) { renderer.setRenderTarget(null); renderer.clear(); }
     };
     // the Beat Store's own place: the photographic record vault, moving with the catalogue
     const paintVault = (now: number, dt: number, page: number, bundles: boolean) => {
@@ -457,6 +469,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
 
     // ---- from the DAW to the Beat Store: real shots, always moving, joined frame to frame (lib/scene-tour)
     const tour = scenesRef.current && plateSrc ? new SceneTour(scenesRef.current) : null;
+    storeRef.current = () => { if (tour && !reduced && curPos > 5.5) tour.enter(() => void enterStore()); else void enterStore(); };
 
     const frame = (now: number) => {
       raf = requestAnimationFrame(frame);
@@ -524,7 +537,8 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
         if (u >= 1 && !shotId) tw = null;
       } else if (shotId) pose = shotPose(shotId, now);
       // the dive into the mixer display (Beat Store), or a pull past the last stop
-      const dv = Math.max(getDive(), Math.min(0.45, overshoot() * 1.2));
+      // pulling past the turntable does not dive into the store any more: it opens only with a click
+      const dv = getDive();
       if (dv > 0) pose = lerpPose(pose, { ...displayAt(0.03), lens: 1 }, ease(dv));
       camNow.pos = pose.pos; camNow.target = pose.target; camNow.lens = pose.lens ?? 1;
       const lineBand = dir.screen === "studio" && !live.current.framed ? band(pos, LINEUP_STOP, LINEUP_STOP, 0.6) : 0;
@@ -599,6 +613,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       focusV.set(pose.target[0], pose.target[1], pose.target[2]);
       composer?.focus(focusV, pose.lens ?? 1);
       if (photo) paintPlate(now, dt, dir.screen, dir.reelShot, pos, dv);
+      else if (plate && !plateFailed) { renderer.setRenderTarget(null); renderer.clear(); }
       else if (composer) composer.render(dt); else renderer.render(rig.scene, camera);
       first = false;
       // Safety net: if post-processing ever outputs a fully black frame on this GPU, drop it and render directly.
@@ -618,7 +633,7 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
       HOTSPOTS.forEach(hs => {
         const el = hotRefs.current[hs.id];
         if (!el) return;
-        if (photo) { const q = hs.id === "display" ? { x: w / 2, y: h * 0.46 } : spot(SPOTS[hs.id].x, SPOTS[hs.id].y); tmp.set((q.x / w) * 2 - 1, 1 - (q.y / h) * 2, 0); }
+        if (photo) { const q = hs.id === "display" ? turntableAt() : spot(SPOTS[hs.id].x, SPOTS[hs.id].y); tmp.set((q.x / w) * 2 - 1, 1 - (q.y / h) * 2, 0); }
         else { rig.anchors[hs.anchor].getWorldPosition(tmp); tmp.project(camera); }
         const v = tmp.z > 1 || !touring || dv > 0.02 || tour?.busy ? 0 : band(pos, hs.stop, hs.stop, 0.3);
         // keep the button and its label inside the screen on narrow phones
@@ -811,14 +826,14 @@ export function StudioStage({ noGl, onWebglFail }: Props) {
           <span className={s.hintStart}>Scorri per esplorare lo studio</span>
           <span className={s.hintAfter}><strong>Scorri per vedere i servizi</strong><small>Registrazione · Beat su misura · Mix &amp; Master · Beat Store</small></span>
           <span className={s.hintOn}>Scorri</span>
-          <span className={s.hintStore}>Scorri per entrare nel Beat Store</span>
+          <span className={s.hintStore}>Premi il giradischi per entrare</span>
         </div>
       )}
     </section>
   );
 }
 
-const STOP_LABELS = ["Microfono", "Studio", "Monitor DAW", "Mix", "Master", "Mix & Master", "Beat Store"];
+const STOP_LABELS = ["Microfono", "Studio", "Monitor DAW", "Mix & Master", "Mix", "Master", "Beat Store"];
 
 /** Always on screen in the studio: jump to any service, or watch the preview again. */
 export function StudioDock() {

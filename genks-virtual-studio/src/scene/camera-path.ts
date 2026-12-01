@@ -30,9 +30,10 @@ export const STOPS = [
   { id: "mic", p: 0, glide: 0.75 },
   { id: "studio", p: 0.15, glide: 0.62 },
   { id: "daw", p: 0.28, glide: 0.6 },
-  { id: "mix", p: 0.5, glide: 0.5 },
-  { id: "master", p: 0.62, glide: 0.5 },
-  { id: "mixmaster", p: 0.74, glide: 0.55 },
+  // the console in the order the camera of the film meets it: whole console, faders, loudness screen
+  { id: "mixmaster", p: 0.74, glide: 0.7 },
+  { id: "mix", p: 0.5, glide: 0.9 },
+  { id: "master", p: 0.62, glide: 0.7 },
   { id: "display", p: 1, glide: 0.5 },
 ] as const;
 
