@@ -103,7 +103,7 @@ function RecordingSteps() {
   const [now, setNow] = useState(() => Date.now());
   const selRef = useRef({ day: "", slot: "", hours: 2 });
   const maxHours = mode === "block" ? 5 : MAX_HOURS;
-  const hourly = content.recording.find(p => p.hours === 1)?.price ?? 1999;
+  const hourly = content.recording.find(p => p.hours === 1)?.price ?? 2499;
   const block = content.recording.find(p => p.hours === 5);
   const pkgId = mode === "block" ? block?.id : content.recording.find(p => p.hours === hours && p.hours < 5)?.id;
   const pkgName = mode === "block" ? `${block?.name ?? "Blocco 5 ore"} (primo appuntamento)` : `Sessione ${durationLabel(hours)}`;
@@ -160,7 +160,7 @@ function RecordingSteps() {
   const steps: WizardStep[] = [
     {
       id: "pkg", label: "Ore", shot: "rec:pkg", title: "Quante ore ti servono?",
-      lead: "Il fonico è sempre in sala. 19,99 €/ora; venerdì e sabato dopo mezzanotte 29,99 €/ora.",
+      lead: "Il fonico è sempre in sala. 24,99 €/ora; venerdì e sabato dopo mezzanotte 34,99 €/ora.",
       check: () => (hours >= MIN_HOURS ? null : "Scegli la durata."),
       render: () => (
         <>
@@ -180,7 +180,7 @@ function RecordingSteps() {
           <div className={s.rise} style={st(4)}>
             <p className={s.formLegend}>{mode === "block" ? "Quante delle 5 ore usi nel primo appuntamento?" : "Durata della sessione"}</p>
             <DurationControl hours={hours} max={maxHours} onChange={changeHours} />
-            <p className={s.muted}>{mode === "block" ? "Il blocco costa 79,99 €; le ore restanti si usano entro 90 giorni, al massimo in 2 appuntamenti." : `${durationLabel(hours)}: ${price != null ? formatEuro(price) : "—"}. Si prenota da 1 ora, poi a mezz’ore.`}</p>
+            <p className={s.muted}>{mode === "block" ? "Il blocco costa 99,99 €; le ore restanti si usano entro 90 giorni, al massimo in 2 appuntamenti." : `${durationLabel(hours)}: ${price != null ? formatEuro(price) : "—"}. Si prenota da 1 ora, poi a mezz’ore.`}</p>
           </div>
         </>
       ),

@@ -24,10 +24,10 @@ export function Bundles() {
                                 <h3>{b.name}</h3>
                 <p>{b.summary}</p>
                 <ul className={s.checks}>{b.includes.map(x => <li key={x}><Check size={16} aria-hidden="true" />{x}</li>)}</ul>
-                <p className={s.limits}><strong>Limiti:</strong> {b.limits.join(" · ")}</p>
+                <p className={s.limits}><strong>⚠ Limiti:</strong> {b.limits.join(" · ")}</p>
                 <div className={s.bundlePrice}>
                   {b.price != null ? <strong>{formatEuro(b.price)}</strong> : <strong>Su preventivo</strong>}
-                  {saving != null && <span>Risparmi {formatEuro(saving)} rispetto ai servizi singoli ({formatEuro(b.listValue!)})</span>}
+                  {saving != null && <span className={s.saving}>Risparmi {formatEuro(saving)} rispetto ai servizi singoli ({formatEuro(b.listValue!)})</span>}
                 </div>
                 <button type="button" className={s.btnPrimary} onClick={() => open({ type: "bundle", id: b.id })}>Richiedi il pacchetto</button>
               </li>

@@ -109,12 +109,12 @@ export function visibleBundles(bundles: Bundle[]) {
 /** Tracks covered by the lower rate: a beat in one stereo file plus the vocals. */
 /**
  * Mix / master price list of GENKS (cents, per brano, any number of tracks).
- * Mix 69,99 €. Master 29,99 €. Mix & Master 89,99 € (10 € less than the two separately).
+ * Mix 79,99 €. Master 34,99 €. Mix & Master 99,99 € (14,99 € less than the two separately).
  */
 export const AUDIO_PRICES = {
-  mix: 6999,
-  master: 2999,
-  mixmaster: 8999,
+  mix: 7999,
+  master: 3499,
+  mixmaster: 9999,
 } as const;
 // eslint-disable-next-line @typescript-eslint/no-unused-vars -- callers pass the track count; the price no longer depends on it
 export function audioPrice(service: string, _tracks?: number): number {

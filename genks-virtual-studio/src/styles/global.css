@@ -11,8 +11,13 @@
   --muted: #A9B8D6;
   --line: rgba(156, 191, 255, 0.2);
   --line-strong: rgba(156, 191, 255, 0.42);
-  --danger: #ffb4c2;
-  --ok: #9ff0c8;
+  /* meaning colours, always the same: yellow = warnings and limits, red = errors and risks, green = included and savings */
+  --warn: #FFC94D;
+  --warn-bg: rgba(255, 201, 77, 0.1);
+  --danger: #FF6B6B;
+  --danger-bg: rgba(255, 107, 107, 0.12);
+  --ok: #4ADE80;
+  --ok-bg: rgba(74, 222, 128, 0.1);
   --radius: 14px;
   --radius-lg: 22px;
   --font-head: "Space Grotesk", system-ui, sans-serif;

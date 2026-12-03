@@ -61,7 +61,7 @@ export function quoteCinematicOrder(input: CinematicOrder, early = false, now = 
     packageCode = ({'pk-beat-voice':'beat_voice','pk-masters':'master','pk-voice':'voice','pk-hours':'hours','pk-turnkey':'turnkey','pk-ep':'ep'} as Record<string,string>)[pack.id];
     service = 'package';
     creditMinutes = ({'pk-beat-voice':120,'pk-voice':60,'pk-hours':300,'pk-turnkey':60,'pk-ep':480} as Record<string,number>)[pack.id] ?? 0;
-    studioAmount = Math.min(total, Math.round(creditMinutes / 60 * 1999));
+    studioAmount = Math.min(total, Math.round(creditMinutes / 60 * demoContent.recording[0].price!));
     customAmount = ['pk-beat-voice','pk-turnkey','pk-ep'].includes(pack.id) ? Math.min(total, demoContent.customBeat.priceFrom! * (pack.id==='pk-ep'?4:1)) : 0;
     lines = [{name: title + (creditMinutes ? ' · '+creditMinutes/60+' ore da prenotare' : '')+' · '+pack.includes.join(' · '),amount:total}];
     if (['pk-beat-voice','pk-turnkey','pk-ep','pk-voice'].includes(pack.id)) {

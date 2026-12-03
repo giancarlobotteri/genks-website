@@ -50,8 +50,8 @@ describe("carrello demo", () => {
 
 describe("pacchetti", () => {
   it("risparmio solo se prezzo e valore sono configurati e reali", () => {
-    // Beat & Voce: 64,99 € instead of 74,97 € (the prices of prodbygenks.com)
-    expect(bundleSaving(bundles[0])).toBe(1998);
+    // Beat & Voce: 154,99 € instead of 179,97 € (custom beat 129,99 + 2 hours at 24,99)
+    expect(bundleSaving(bundles[0])).toBe(2498);
     expect(bundleSaving({ ...bundles[0], listValue: null })).toBeNull();
     expect(bundleSaving({ ...bundles[0], price: 20000 })).toBeNull();
   });
@@ -61,14 +61,19 @@ describe("pacchetti", () => {
 });
 
 describe("listino mix e master", () => {
-  it("mix 69,99, master 29,99, mix & master 89,99 with any number of tracks", () => {
-    expect([audioPrice("mix"), audioPrice("master"), audioPrice("mixmaster")]).toEqual([6999, 2999, 8999]);
-    expect([audioPrice("mix", 8), audioPrice("mix", 40), audioPrice("master", 40), audioPrice("mixmaster", 24)]).toEqual([6999, 6999, 2999, 8999]);
-    expect(demoContent.mix.map(m => m.price)).toEqual([6999, 2999, 8999]);
+  it("mix 79,99, master 34,99, mix & master 99,99 with any number of tracks", () => {
+    expect([audioPrice("mix"), audioPrice("master"), audioPrice("mixmaster")]).toEqual([7999, 3499, 9999]);
+    expect([audioPrice("mix", 8), audioPrice("mix", 40), audioPrice("master", 40), audioPrice("mixmaster", 24)]).toEqual([7999, 7999, 3499, 9999]);
+    expect(demoContent.mix.map(m => m.price)).toEqual([7999, 3499, 9999]);
     expect([3998, 2000, 7997, 2999, 4020].map(totalEnding99)).toEqual([3999, 1999, 7999, 2999, 4099]);
     for (const b of demoContent.bundles) expect((b.listValue! - b.price!) / b.listValue!).toBeLessThanOrEqual(0.25);
-    expect(demoContent.recording[0].price).toBe(1999);
-    expect(demoContent.customBeat.priceFrom).toBe(7999);
+    expect(demoContent.recording[0].price).toBe(2499);
+    expect(demoContent.customBeat.priceFrom).toBe(12999);
+    // every package costs less than the same services bought separately, and its list value is exactly their sum
+    const [hour, , block] = demoContent.recording.map(r => r.price!), beat = 12999, [mix, master, mm] = demoContent.mix.map(m => m.price!);
+    const sum: Record<string, number> = { "pk-beat-voice": beat + 2 * hour, "pk-masters": 3 * master, "pk-voice": hour + mm, "pk-hours": 5 * hour, "pk-turnkey": beat + hour + mm, "pk-ep": 4 * (beat + mm + 2 * hour) };
+    for (const b of demoContent.bundles) { expect(b.listValue).toBe(sum[b.id]); expect(b.price!).toBeLessThan(b.listValue!); expect(b.price! % 100).toBe(99); }
+    expect(block).toBe(9999); expect(mix + master).toBeGreaterThan(mm);
   });
 });
 

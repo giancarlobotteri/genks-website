@@ -1,9 +1,9 @@
 import {AUDIO_PRICES} from "../lib/catalog.ts";
 import type { StudioContent } from "../types.ts";
 
-// The catalogue and the price list of GENKS. Studio 19,99 €/ora and the licences are those of
-// prodbygenks.com; custom beat, mix 69,99, master 29,99, mix & master 89,99 and packages
-// follow the November 2026 price list. The "listValue" of a package is the same services bought
+// The catalogue and the price list of GENKS (standard price list, December 2026): studio 24,99 €/ora,
+// licences MP3 29,99 / WAV 49,99 / tracks 99,99 / exclusive from 349, custom beat 129,99, mix 79,99,
+// master 34,99, mix & master 99,99; packages are priced below the same services bought separately. The "listValue" of a package is the same services bought
 // separately at these prices (packages save 10-20 %). Beat previews are synthesised in the
 // browser from `style` + `seed`.
 
@@ -39,7 +39,7 @@ export const demoContent: StudioContent = {
       name: "Esclusiva",
       price: null,
       format: "Su richiesta",
-      includes: ["Da 299 €, prezzo finale concordato con GENKS", "Tutti i file: MP3, WAV e tracce separate", "Ritiro del beat dal catalogo"],
+      includes: ["Da 349 €, prezzo finale concordato con GENKS", "Tutti i file: MP3, WAV e tracce separate", "Ritiro del beat dal catalogo"],
       limits: ["Nessun prezzo fisso: proposta su richiesta"],
     },
   ],
@@ -57,11 +57,11 @@ export const demoContent: StudioContent = {
     { id: "b11", title: "Fumo Lento", genre: "Lo-fi", mood: ["Notturno", "Morbido"], bpm: 82, key: "C maj", description: "Piano Rhodes, batteria spazzolata e crepitio di vinile.", licenses: ["mp3", "wav"], style: "lofi", seed: 109, hue: 6, status: "published", createdAt: "2026-09-21" },
     { id: "b12", title: "Città Sommersa", genre: "Trap", mood: ["Malinconico", "Notturno"], bpm: 136, key: "D# min", description: "Pad ampi, campanelle e un 808 profondo che respira con la voce.", licenses: ["mp3", "wav", "stems", "exclusive"], style: "trap", seed: 113, hue: 14, status: "published", createdAt: "2026-09-15" },
   ],
-  // studio: 19,99 €/ora (dopo mezzanotte 29,99 €/ora), minimo di prenotazione 20 €; blocco 5 ore 79,99 €
+  // studio: 24,99 €/ora (dopo mezzanotte 34,99 €/ora), acconto di prenotazione 20 €; blocco 5 ore 99,99 €
   recording: [
-    { id: "rec-1h", name: "Sessione 1 ora", hours: 1, price: 1999, description: "Per un brano già preparato. Minimo di prenotazione 20 €.", includes: ["Fonico in sala", "Registrazione voce", "Esportazione delle take"] },
-    { id: "rec-2h", name: "Sessione 2 ore", hours: 2, price: 3998, description: "Tempo per doppie, cori e prove.", includes: ["Fonico in sala", "Registrazione voce e doppie", "Esportazione delle take"] },
-    { id: "rec-5h", name: "Blocco 5 ore", hours: 5, price: 7999, description: "5 ore da usare entro 90 giorni, al massimo in 2 appuntamenti.", includes: ["Fonico in sala", "Più brani o più sessioni", "Risparmi 19,96 € sulle ore singole"] },
+    { id: "rec-1h", name: "Sessione 1 ora", hours: 1, price: 2499, description: "Per un brano già preparato. Acconto di prenotazione 20 €.", includes: ["Fonico in sala", "Registrazione voce", "Esportazione delle take"] },
+    { id: "rec-2h", name: "Sessione 2 ore", hours: 2, price: 4998, description: "Tempo per doppie, cori e prove.", includes: ["Fonico in sala", "Registrazione voce e doppie", "Esportazione delle take"] },
+    { id: "rec-5h", name: "Blocco 5 ore", hours: 5, price: 9999, description: "5 ore da usare entro 90 giorni, al massimo in 2 appuntamenti.", includes: ["Fonico in sala", "Più brani o più sessioni", "Risparmi 24,96 € sulle ore singole"] },
   ],
   // per brano; "price" is the rate up to 8 tracks (beat in one file + vocals), see AUDIO_PRICES for the full multitrack rate
   mix: [
@@ -70,20 +70,20 @@ export const demoContent: StudioContent = {
     { id: "mixmaster", name: "Mix & Master", summary: "Il percorso completo, dal multitraccia al file pronto da pubblicare.", price: AUDIO_PRICES.mixmaster, priceNote: "per brano", turnaround: "Prima versione entro 7 giorni lavorativi", revisions: "Una revisione inclusa per lavorazione", includes: ["Tutto il servizio Mix", "Tutto il servizio Master", "Un solo referente", "Brano pronto da pubblicare"], needs: "Le tracce in WAV: il beat in un solo file più le voci (fino a 8 tracce), oppure tutto il multitraccia" },
   ],
   bundles: [
-    { id: "pk-beat-voice", name: "Beat & Voce", summary: "Beat GENKS su misura e 2 ore di registrazione.", includes: ["Beat su misura", "2 ore di registrazione", "Una revisione del beat"], limits: ["Mix e master esclusi", "Un brano"], price: 9999, listValue: 11997, status: "published" },
-    { id: "pk-masters", name: "Master Pack", summary: "Tre master stereo, una revisione per brano.", includes: ["3 master stereo", "Una revisione per brano"], limits: ["Tre brani"], price: 7499, listValue: 8997, status: "published" },
-    { id: "pk-voice", name: "Registrazione + mix/master", summary: "Il primo brano con meno budget: un’ora di studio, mix e master della voce sul tuo beat.", includes: ["1 ora di registrazione", "Mix della voce sul beat", "Master"], limits: ["Un brano", "Beat in un solo file, fino a 8 tracce in tutto", "Ore aggiuntive 19,99 €/ora"], price: 8999, listValue: 10998, status: "published" },
-    { id: "pk-hours", name: "Blocco 5 ore di registrazione", summary: "Cinque ore di studio da usare entro 90 giorni.", includes: ["5 ore di registrazione con fonico"], limits: ["Entro 90 giorni", "Al massimo 2 appuntamenti"], price: 7999, listValue: 9995, status: "published" },
-    { id: "pk-turnkey", name: "Singolo chiavi in mano", summary: "Beat GENKS, un’ora di studio, mix e master.", includes: ["Beat GENKS su misura", "1 ora di registrazione", "Mix", "Master"], limits: ["Un brano", "Ore aggiuntive 19,99 €/ora"], price: 15999, listValue: 18997, status: "published" },
-    { id: "pk-ep", name: "EP Pack", summary: "Quattro produzioni GENKS con mix, master e 2 ore di studio per brano.", includes: ["4 beat GENKS", "Mix e master di ogni brano", "2 ore di studio per brano", "Una revisione inclusa"], limits: ["Solo produzioni GENKS", "Ore aggiuntive 19,99 €/ora"], price: 69999, listValue: 83984, status: "published" },
+    { id: "pk-beat-voice", name: "Beat & Voce", summary: "Beat GENKS su misura e 2 ore di registrazione.", includes: ["Beat su misura", "2 ore di registrazione", "Una revisione del beat"], limits: ["Mix e master esclusi", "Un brano"], price: 15499, listValue: 17997, status: "published" },
+    { id: "pk-masters", name: "Master Pack", summary: "Tre master stereo, una revisione per brano.", includes: ["3 master stereo", "Una revisione per brano"], limits: ["Tre brani"], price: 8999, listValue: 10497, status: "published" },
+    { id: "pk-voice", name: "Registrazione + mix/master", summary: "Il primo brano con meno budget: un’ora di studio, mix e master della voce sul tuo beat.", includes: ["1 ora di registrazione", "Mix della voce sul beat", "Master"], limits: ["Un brano", "Beat in un solo file, fino a 8 tracce in tutto", "Ore aggiuntive 24,99 €/ora"], price: 10999, listValue: 12498, status: "published" },
+    { id: "pk-hours", name: "Blocco 5 ore di registrazione", summary: "Cinque ore di studio da usare entro 90 giorni.", includes: ["5 ore di registrazione con fonico"], limits: ["Entro 90 giorni", "Al massimo 2 appuntamenti"], price: 9999, listValue: 12495, status: "published" },
+    { id: "pk-turnkey", name: "Singolo chiavi in mano", summary: "Beat GENKS, un’ora di studio, mix e master.", includes: ["Beat GENKS su misura", "1 ora di registrazione", "Mix", "Master"], limits: ["Un brano", "Ore aggiuntive 24,99 €/ora"], price: 21999, listValue: 25497, status: "published" },
+    { id: "pk-ep", name: "EP Pack", summary: "Quattro produzioni GENKS con mix, master e 2 ore di studio per brano.", includes: ["4 beat GENKS", "Mix e master di ogni brano", "2 ore di studio per brano", "Una revisione inclusa"], limits: ["Solo produzioni GENKS", "Ore aggiuntive 24,99 €/ora"], price: 89999, listValue: 111984, status: "published" },
   ],
   customBeat: {
     turnaround: "Entro 10 giorni lavorativi dall’avvio",
     revisions: "Una revisione inclusa",
-    priceFrom: 7999,
+    priceFrom: 12999,
     steps: [
       { title: "Brief", text: "Mi mandi riferimenti, mood e destinazione del brano." },
-      { title: "Pagamento", text: "79,99 €: con il link di pagamento che ricevi via email, oppure in contanti in studio." },
+      { title: "Pagamento", text: "129,99 €: con il link di pagamento che ricevi via email, oppure in contanti in studio." },
       { title: "Bozza", text: "Prima versione del beat da ascoltare e commentare." },
       { title: "Revisione", text: "Una revisione inclusa su struttura e suoni." },
       { title: "Consegna", text: "File e licenza secondo l’accordo firmato." },

@@ -187,7 +187,7 @@
 .field[data-invalid] :is(input, select, textarea) { border-color: var(--danger); }
 .field small { color: var(--muted); font-size: 0.8rem; }
 .field .fieldError, .fieldError { color: var(--danger); font-size: 0.84rem; }
-.formError { color: var(--danger); font-weight: 600; }
+.formError { color: var(--danger); font-weight: 600; padding: 10px 12px; border-left: 3px solid var(--danger); background: var(--danger-bg); border-radius: 0 8px 8px 0; }
 .formLegend { font: 700 1rem var(--font-head); }
 .check { display: flex; gap: 10px; align-items: flex-start; font-size: 0.92rem; }
 .check input { width: 20px; height: 20px; accent-color: var(--blue); flex: none; margin-top: 2px; }
@@ -237,7 +237,7 @@ legend { font: 700 1rem var(--font-head); margin-bottom: 12px; padding: 0; displ
 .bigPrice small { font: 500 0.82rem var(--font-body); color: var(--muted); }
 .checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
 .checks li { display: flex; gap: 8px; align-items: flex-start; color: var(--silver); }
-.checks svg { color: var(--blue-light); flex: none; margin-top: 3px; }
+.checks svg { color: var(--ok); flex: none; margin-top: 3px; }
 .facts { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); margin: 0; }
 .facts div { padding: 12px 14px; border-radius: 12px; background: rgba(13, 22, 48, 0.7); border: 1px solid var(--line); }
 .facts dt { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; }
@@ -276,6 +276,8 @@ legend { font: 700 1rem var(--font-head); margin-bottom: 12px; padding: 0; displ
 .licenses { display: grid; gap: 10px; }
 .licCols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; font-size: 0.84rem; color: var(--silver); }
 .licCols > span { display: grid; gap: 3px; align-content: start; }
+.licCols > span:first-child strong, .licCols > span:first-child > span { color: var(--ok); }
+.licCols > span:last-child strong, .licCols > span:last-child > span { color: var(--warn); }
 .licCols strong { color: var(--text); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.08em; }
 @media (max-width: 520px) { .licCols { grid-template-columns: 1fr; } }
 
@@ -328,9 +330,12 @@ legend { font: 700 1rem var(--font-head); margin-bottom: 12px; padding: 0; displ
 .bundleCard:hover::before { transform: translateX(100%); }
 .bundleCard h3 { font-size: 1.4rem; }
 .bundleCard > p { color: var(--silver); }
+.bundlePrice .saving { color: var(--ok); font-weight: 600; }
 .bundleStatus { min-height: 22px; }
 .published { color: var(--ok); font: 700 0.72rem var(--font-head); letter-spacing: 0.08em; text-transform: uppercase; }
-.limits { color: var(--muted); font-size: 0.86rem; }
+/* limits and conditions are warnings: yellow, with their own marker */
+.limits { color: var(--warn); font-size: 0.86rem; padding: 8px 10px; border-left: 3px solid var(--warn); background: var(--warn-bg); border-radius: 0 8px 8px 0; }
+.limits strong { color: var(--warn); }
 .bundlePrice { display: grid; gap: 2px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--line); }
 .bundlePrice strong { font: 700 1.6rem var(--font-head); font-variant-numeric: tabular-nums; }
 .bundlePrice span { color: var(--ok); font-size: 0.86rem; }
